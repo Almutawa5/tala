@@ -7,6 +7,7 @@ import type { User } from 'firebase/auth';
 import { triggerEclipseTransition } from '../utils/themeTransition';
 import PWAInstallButton from './PWAInstallButton';
 import { GoogleMark } from './AccountModal';
+import { isSafeHttpUrl } from '../utils/image';
 
 interface HeaderProps {
     settings: SettingsType;
@@ -215,7 +216,7 @@ const Header: React.FC<HeaderProps> = ({
                         title={user ? (user.displayName || user.email || t.accountTitle) : t.continueWithGoogle}
                     >
                         {user ? (
-                            user.photoURL ? (
+                            isSafeHttpUrl(user.photoURL) ? (
                                 <img
                                     src={user.photoURL}
                                     alt={user.displayName || t.accountTitle}

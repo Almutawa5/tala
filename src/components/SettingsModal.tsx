@@ -8,6 +8,7 @@ import { trackEvent } from '../utils/analytics';
 import BottomSheet from './BottomSheet';
 import PWAInstallButton from './PWAInstallButton';
 import { GoogleMark } from './AccountModal';
+import { isSafeHttpUrl } from '../utils/image';
 
 interface SettingsModalProps {
     isOpen: boolean;
@@ -108,7 +109,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                             style={{ background: 'var(--bg-input)', borderColor: 'var(--border)' }}
                         >
                             <div className="flex items-center gap-2.5 min-w-0">
-                                {user.photoURL ? (
+                                {isSafeHttpUrl(user.photoURL) ? (
                                     <img
                                         src={user.photoURL}
                                         alt={user.displayName || t.accountTitle}

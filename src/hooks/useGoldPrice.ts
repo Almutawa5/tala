@@ -19,13 +19,33 @@ interface CachedGoldRate {
     fxRates?: Record<string, number>;
 }
 
+const MIN_USD_OZ = 100;
+const MAX_USD_OZ = 100000;
+const isValidSpotUsd = (v: unknown): v is number =>
+    typeof v === 'number' && Number.isFinite(v) && v >= MIN_USD_OZ && v <= MAX_USD_OZ;
+const isValidFxRate = (v: unknown): v is number =>
+    typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 100000;
+
 function readCachedGoldRate(): CachedGoldRate | null {
     try {
         const raw = localStorage.getItem(CACHE_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw) as CachedGoldRate;
-        if (typeof parsed.priceUSD_oz === 'number' && parsed.priceUSD_oz > 0 && parsed.timestamp) {
-            return parsed;
+        if (isValidSpotUsd(parsed?.priceUSD_oz) && typeof parsed.timestamp === 'string') {
+            const safeFx: Record<string, number> = { ...DEFAULT_EXCHANGE_RATES };
+            if (parsed.fxRates && typeof parsed.fxRates === 'object') {
+                for (const code of ['BHD', 'SAR', 'QAR', 'AED', 'KWD', 'OMR', 'USD']) {
+                    const val = parsed.fxRates[code];
+                    if (isValidFxRate(val)) {
+                        safeFx[code] = val;
+                    }
+                }
+            }
+            return {
+                priceUSD_oz: parsed.priceUSD_oz,
+                timestamp: parsed.timestamp,
+                fxRates: safeFx,
+            };
         }
         return null;
     } catch {
@@ -103,7 +123,7 @@ export const useGoldPrice = (currency: string, karat: string) => {
                             const nextFx: Record<string, number> = { ...DEFAULT_EXCHANGE_RATES };
                             for (const code of ['BHD', 'SAR', 'QAR', 'AED', 'KWD', 'OMR']) {
                                 const val = usd[code.toLowerCase()];
-                                if (typeof val === 'number' && val > 0) {
+                                if (isValidFxRate(val)) {
                                     nextFx[code] = val;
                                 }
                             }
@@ -121,7 +141,7 @@ export const useGoldPrice = (currency: string, karat: string) => {
                 });
                 if (response.ok) {
                     const data = await response.json();
-                    if (typeof data.price === 'number' && data.price > 0) {
+                    if (isValidSpotUsd(data?.price)) {
                         liveUsdOz = data.price;
                     }
                 }
@@ -138,7 +158,7 @@ export const useGoldPrice = (currency: string, karat: string) => {
                     if (fallbackRes.ok) {
                         const fallbackData = await fallbackRes.json();
                         const usdRate = fallbackData?.xau?.usd;
-                        if (typeof usdRate === 'number' && usdRate > 0) {
+                        if (isValidSpotUsd(usdRate)) {
                             liveUsdOz = usdRate;
                         }
                     }

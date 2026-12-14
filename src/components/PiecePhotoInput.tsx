@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Camera, ImagePlus, Trash2 } from 'lucide-react';
-import { compressPieceImage } from '../utils/image';
+import { compressPieceImage, isSafePiecePhotoDataUrl } from '../utils/image';
 import { Language, translations } from '../utils/translations';
 
 interface PiecePhotoInputProps {
@@ -63,7 +63,7 @@ const PiecePhotoInput: React.FC<PiecePhotoInputProps> = ({
                 </div>
             )}
 
-            {photo ? (
+            {isSafePiecePhotoDataUrl(photo) ? (
                 <div
                     className="p-2.5 rounded-2xl border flex items-center justify-between gap-3"
                     style={{ background: 'var(--bg-input)', borderColor: 'var(--border)' }}

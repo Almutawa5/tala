@@ -6,6 +6,7 @@ import { formatCurrency } from '../utils/calculations';
 import { HistoryItem } from '../hooks/useHistory';
 import BottomSheet from './BottomSheet';
 import { GoogleMark } from './AccountModal';
+import { isSafePiecePhotoDataUrl } from '../utils/image';
 
 interface HistoryModalProps {
     isOpen: boolean;
@@ -248,7 +249,7 @@ const HistoryModal: React.FC<HistoryModalProps> = ({
                             </div>
 
                             <div className="flex items-start gap-3">
-                                {item.photo && (
+                                {isSafePiecePhotoDataUrl(item.photo) && (
                                     <button
                                         type="button"
                                         onClick={() => setPreviewItem(item)}
@@ -356,7 +357,7 @@ const HistoryModal: React.FC<HistoryModalProps> = ({
                 </div>
             )}
 
-            {previewItem?.photo && (
+            {previewItem && isSafePiecePhotoDataUrl(previewItem.photo) && (
                 <div
                     className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
                     onClick={() => setPreviewItem(null)}

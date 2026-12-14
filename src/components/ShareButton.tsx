@@ -3,6 +3,7 @@ import { Share2, Copy, Check } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import { Language } from '../utils/translations';
 import { trackEvent } from '../utils/analytics';
+import { isSafePiecePhotoDataUrl } from '../utils/image';
 
 interface ShareButtonProps {
     elementId: string;
@@ -44,6 +45,15 @@ export interface ShareCardData {
 
 const fmt = (n: number) => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtSmall = (n: number) => n.toLocaleString('en', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const escapeHtml = (value: unknown): string =>
+    String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+const sanitizeHexColor = (value: unknown, fallback: string): string =>
+    typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
 
 function buildWhatsAppSummary(data: ShareCardData, language: Language): string {
     const isAr = language === 'ar';
@@ -183,10 +193,16 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
 /** Build an off-screen card div, capture it, then remove it */
 async function buildShareCard(data: ShareCardData, language: Language): Promise<HTMLCanvasElement> {
     const isAr = language === 'ar';
-    const { currency: curr, karat, goldPrice, weight, stoneWeight, vatPercentage } = data;
+    const curr = escapeHtml(data.currency);
+    const karat = escapeHtml(data.karat);
+    const { goldPrice, weight, stoneWeight, vatPercentage } = data;
     const isBreakdown = data.type === 'breakdown';
     const isBudget = data.type === 'budget';
     const unit = isAr ? 'جم' : 'g';
+    const safePhoto = isSafePiecePhotoDataUrl(data.photo) ? data.photo : null;
+    const safeDealLabel = data.dealLabel ? escapeHtml(data.dealLabel) : '';
+    const safeDealColor = sanitizeHexColor(data.dealColor, '#E5A93B');
+    const safeDiscountStatus = data.discountStatusText ? escapeHtml(data.discountStatusText) : '';
 
     // Wait for web fonts to finish loading before rasterizing
     if (document.fonts && document.fonts.ready) {
@@ -237,14 +253,14 @@ async function buildShareCard(data: ShareCardData, language: Language): Promise<
             : (isAr ? `الإجمالي التقديري (شامل ${vatPercentage}% ضريبة)` : `Estimated Total (incl. ${vatPercentage}% VAT)`);
     const heroSuffix = isBreakdown ? `/${unit}` : '';
 
-    const dealBadge = data.dealLabel ? `
+    const dealBadge = safeDealLabel ? `
         <div style="margin-top:12px;">
-            <span style="display:inline-block;padding:5px 12px;border-radius:10px;border:1px solid ${data.dealColor ?? gold}44;background:${data.dealColor ?? gold}1A;color:${data.dealColor ?? gold};font-size:11.5px;font-weight:700;line-height:1.45;">
-                <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${data.dealColor ?? gold};vertical-align:middle;${marginEnd}:6px;"></span><span style="vertical-align:middle;">${data.dealLabel}</span>
+            <span style="display:inline-block;padding:5px 12px;border-radius:10px;border:1px solid ${safeDealColor}44;background:${safeDealColor}1A;color:${safeDealColor};font-size:11.5px;font-weight:700;line-height:1.45;">
+                <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${safeDealColor};vertical-align:middle;${marginEnd}:6px;"></span><span style="vertical-align:middle;">${safeDealLabel}</span>
             </span>
         </div>` : '';
 
-    const hasSellerBlock = !isBreakdown && !isBudget && data.sellerPrice && data.sellerPrice > 0 && data.discountPct !== undefined && data.discountStatusText;
+    const hasSellerBlock = !isBreakdown && !isBudget && data.sellerPrice && data.sellerPrice > 0 && data.discountPct !== undefined && safeDiscountStatus;
 
     const detailRows = isBreakdown ? `
         ${row(isAr ? 'سعر البائع (شامل الضريبة)' : 'Seller Price (incl. VAT)', `${curr} ${fmt(data.itemPrice ?? 0)}`)}
@@ -264,7 +280,7 @@ async function buildShareCard(data: ShareCardData, language: Language): Promise<
         ${row(isAr ? `الضريبة (${vatPercentage}%)` : `VAT (${vatPercentage}%)`, `${curr} ${fmt(data.vatAmount ?? 0)}`, muted, !hasSellerBlock)}
         ${hasSellerBlock
             ? row(isAr ? 'سعر البائع' : "Seller's Price", `${curr} ${fmt(data.sellerPrice!)}`)
-              + row(data.discountStatusText!, `${data.discountPct!.toFixed(1)}% (${curr} ${fmt(Math.abs(data.priceDiff ?? 0))})`, '#34D399', true)
+              + row(safeDiscountStatus, `${data.discountPct!.toFixed(1)}% (${curr} ${fmt(Math.abs(data.priceDiff ?? 0))})`, '#34D399', true)
             : ''}
     `;
 
@@ -335,10 +351,8 @@ async function buildShareCard(data: ShareCardData, language: Language): Promise<
                     </div>
                     ${dealBadge}
                 </div>
-                ${data.photo ? `
-                <div style="margin-top:12px;background:${canvasBg};border:1px solid rgba(229,169,59,0.28);border-radius:14px;padding:8px;text-align:center;">
-                    <img src="${data.photo}" alt="Gold Piece" style="display:block;max-width:100%;max-height:180px;width:auto;height:auto;margin:0 auto;border-radius:10px;" />
-                </div>` : ''}
+                ${safePhoto ? `
+                <div data-photo-slot style="margin-top:12px;background:${canvasBg};border:1px solid rgba(229,169,59,0.28);border-radius:14px;padding:8px;text-align:center;"></div>` : ''}
             </div>
 
             <div style="height:1px;background:${divider};margin:0 22px;"></div>
@@ -361,6 +375,16 @@ async function buildShareCard(data: ShareCardData, language: Language): Promise<
     const container = document.createElement('div');
     container.style.cssText = 'position:fixed;top:-9999px;left:0;width:440px;pointer-events:none;z-index:-1;';
     container.innerHTML = html;
+    if (safePhoto) {
+        const photoSlot = container.querySelector('[data-photo-slot]');
+        if (photoSlot) {
+            const img = document.createElement('img');
+            img.src = safePhoto;
+            img.alt = 'Gold Piece';
+            img.style.cssText = 'display:block;max-width:100%;max-height:180px;width:auto;height:auto;margin:0 auto;border-radius:10px;';
+            photoSlot.appendChild(img);
+        }
+    }
     document.body.appendChild(container);
 
     const cardEl = container.firstElementChild as HTMLElement;

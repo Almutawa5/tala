@@ -3,6 +3,7 @@ import { X, Cloud, LogOut, CheckCircle2, Loader2 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import BottomSheet from './BottomSheet';
 import { translations, type Language } from '../utils/translations';
+import { isSafeHttpUrl } from '../utils/image';
 
 interface AccountModalProps {
     isOpen: boolean;
@@ -85,7 +86,7 @@ const AccountModal: React.FC<AccountModalProps> = ({
                             className="flex items-center gap-3.5 p-3.5 rounded-2xl border"
                             style={{ background: 'var(--bg-input)', borderColor: 'var(--border)' }}
                         >
-                            {user.photoURL ? (
+                            {isSafeHttpUrl(user.photoURL) ? (
                                 <img
                                     src={user.photoURL}
                                     alt={displayName}

@@ -13,6 +13,7 @@ import {
     writeBatch,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { isSafePiecePhotoDataUrl } from '../utils/image';
 
 const MAX_HISTORY = 50;
 const LOCAL_STORAGE_KEY = 'goldCalc_history';
@@ -64,7 +65,31 @@ function readLocalHistory(): HistoryItem[] {
         const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
         if (!saved) return [];
         const parsed = JSON.parse(saved);
-        return Array.isArray(parsed) ? parsed : [];
+        if (!Array.isArray(parsed)) return [];
+        return parsed
+            .filter((item): item is HistoryItem =>
+                Boolean(item) &&
+                typeof item === 'object' &&
+                Number.isFinite(Number(item.id)) &&
+                Number(item.id) > 0 &&
+                Boolean(item.inputs) &&
+                typeof item.inputs === 'object' &&
+                Boolean(item.results) &&
+                typeof item.results === 'object'
+            )
+            .map((item) => {
+                const safePhoto = isSafePiecePhotoDataUrl(item.photo) ? item.photo : undefined;
+                return {
+                    id: Number(item.id),
+                    timestamp: typeof item.timestamp === 'string' ? item.timestamp.slice(0, 40) : new Date().toISOString(),
+                    type: (ALLOWED_TYPES.has(item.type) ? item.type : 'breakdown') as HistoryItem['type'],
+                    inputs: sanitizeInputs(item.inputs),
+                    results: sanitizeResults(item.results),
+                    currency: ALLOWED_CURRENCIES.has(item.currency) ? item.currency : 'BHD',
+                    ...(typeof item.name === 'string' && item.name ? { name: item.name.slice(0, 120) } : {}),
+                    ...(safePhoto ? { photo: safePhoto } : {}),
+                };
+            });
     } catch {
         return [];
     }
@@ -105,10 +130,7 @@ function buildCloudPayload(item: HistoryItem, userId: string) {
     const safeCurrency = ALLOWED_CURRENCIES.has(item.currency) ? item.currency : 'BHD';
     const safeTimestamp = (item.timestamp || new Date().toISOString()).slice(0, 40);
     const safeName = typeof item.name === 'string' ? item.name.slice(0, 120) : '';
-    const safePhoto =
-        typeof item.photo === 'string' && item.photo.length > 0 && item.photo.length <= 220000
-            ? item.photo
-            : '';
+    const safePhoto = isSafePiecePhotoDataUrl(item.photo) ? item.photo : '';
 
     return {
         id: item.id,
@@ -176,7 +198,7 @@ export const useHistory = (options: UseHistoryOptions = {}) => {
                             results: data.results as HistoryResult,
                             currency: String(data.currency || 'BHD'),
                             ...(typeof data.name === 'string' && data.name ? { name: data.name } : {}),
-                            ...(typeof data.photo === 'string' && data.photo ? { photo: data.photo } : {}),
+                            ...(isSafePiecePhotoDataUrl(data.photo) ? { photo: data.photo } : {}),
                         };
                     })
                     .filter((item) => Number.isFinite(item.id) && item.id > 0)
@@ -252,6 +274,7 @@ export const useHistory = (options: UseHistoryOptions = {}) => {
             name: string = '',
             photo: string = ''
         ) => {
+            const safePhoto = isSafePiecePhotoDataUrl(photo) ? photo : '';
             const newItem: HistoryItem = {
                 id: Date.now(),
                 timestamp: new Date().toISOString(),
@@ -260,7 +283,7 @@ export const useHistory = (options: UseHistoryOptions = {}) => {
                 results,
                 currency,
                 name: name.slice(0, 120),
-                ...(photo ? { photo } : {}),
+                ...(safePhoto ? { photo: safePhoto } : {}),
             };
 
             if (!userId) {

@@ -129,10 +129,10 @@ service cloud.firestore {
         data.language is string &&
         data.language.size() <= 8 &&
         data.language in ['en', 'ar'] &&
-        (!('tab' in data) || (data.tab is string && data.tab.size() <= 24)) &&
+        (!('tab' in data) || (data.tab is string && data.tab.size() <= 24 && data.tab in ['breakdown', 'estimator', 'budget', 'impact', 'guide'])) &&
         (!('calcType' in data) || (data.calcType is string && data.calcType.size() <= 24)) &&
-        (!('currency' in data) || (data.currency is string && data.currency.size() <= 8)) &&
-        (!('karat' in data) || (data.karat is string && data.karat.size() <= 4)) &&
+        (!('currency' in data) || (data.currency is string && data.currency.size() <= 8 && data.currency in ['BHD', 'SAR', 'AED', 'QAR', 'KWD', 'OMR', 'USD'])) &&
+        (!('karat' in data) || (data.karat is string && data.karat.size() <= 4 && data.karat in ['18', '21', '22', '24'])) &&
         (!('tourId' in data) || (data.tourId is string && data.tourId.size() <= 24)) &&
         (!('shareChannel' in data) || (data.shareChannel is string && data.shareChannel.size() <= 24)) &&
         data.createdAt == request.time;
@@ -188,6 +188,7 @@ service cloud.firestore {
         data.displayName.size() <= 120 &&
         data.photoURL is string &&
         data.photoURL.size() <= 500 &&
+        (data.photoURL == '' || data.photoURL.matches('^https?://.*')) &&
         (!('preferences' in data) || isValidPreferences(data.preferences)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
@@ -239,7 +240,7 @@ service cloud.firestore {
         data.currency.size() <= 8 &&
         data.currency in ['BHD', 'SAR', 'AED', 'QAR', 'KWD', 'OMR', 'USD'] &&
         (!('name' in data) || (data.name is string && data.name.size() <= 120)) &&
-        (!('photo' in data) || (data.photo is string && data.photo.size() <= 220000)) &&
+        (!('photo' in data) || (data.photo is string && data.photo.size() <= 220000 && data.photo.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'))) &&
         isValidCalcInputs(data.inputs) &&
         isValidCalcResults(data.results) &&
         data.createdAt is timestamp &&

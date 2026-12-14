@@ -62,13 +62,24 @@ const PriceImpactView: React.FC<PriceImpactViewProps> = ({
         sharedInputs.weight <= 0 && sharedInputs.budget > 0 ? 'budget' : 'buy'
     );
     const [pctShift, setPctShift] = useState<number>(5);
+    const [customSimPrice, setCustomSimPrice] = useState<number | null>(null);
+    const [isEditingBase, setIsEditingBase] = useState(false);
+    const [baseDraft, setBaseDraft] = useState('');
+    const [isEditingSim, setIsEditingSim] = useState(false);
+    const [simDraft, setSimDraft] = useState('');
     const [appliedFlash, setAppliedFlash] = useState(false);
 
     const baseGoldPrice = sharedInputs.goldPrice > 0
         ? sharedInputs.goldPrice
         : (livePrice > 0 ? Math.ceil(livePrice * 100) / 100 : 0);
 
-    const simulatedGoldPrice = Math.max(0, Math.round(baseGoldPrice * (1 + pctShift / 100) * 100) / 100);
+    const simulatedGoldPrice = customSimPrice !== null
+        ? Math.max(0, customSimPrice)
+        : Math.max(0, Math.round(baseGoldPrice * (1 + pctShift / 100) * 100) / 100);
+
+    const effectivePctShift = customSimPrice !== null
+        ? (baseGoldPrice > 0 ? ((customSimPrice - baseGoldPrice) / baseGoldPrice) * 100 : 0)
+        : pctShift;
 
     const effectiveWeight = calcMode === 'detailed'
         ? Math.max(0, sharedInputs.weight - (sharedInputs.stoneWeight || 0))
@@ -118,41 +129,47 @@ const PriceImpactView: React.FC<PriceImpactViewProps> = ({
         setSharedInputs(prev => ({ ...prev, [field]: 0 }));
     };
 
+    const handleBaseGoldPriceInput = (valStr: string) => {
+        setBaseDraft(valStr);
+        const nextBase = parseFloat(valStr);
+        setSharedInputs(prev => ({
+            ...prev,
+            goldPrice: !isNaN(nextBase) && nextBase >= 0 ? nextBase : 0
+        }));
+    };
+
     const handleUseLive = () => {
         if (livePrice > 0) {
             const roundedPrice = Math.ceil(livePrice * 100) / 100;
+            setIsEditingBase(false);
+            setBaseDraft(String(roundedPrice));
             setSharedInputs(prev => ({ ...prev, goldPrice: roundedPrice }));
         }
     };
 
-    const handleNewGoldPriceInput = (valStr: string) => {
-        const nextPrice = parseFloat(valStr);
-        if (isNaN(nextPrice) || baseGoldPrice <= 0) {
-            setPctShift(0);
-            return;
-        }
-        const nextPct = ((nextPrice - baseGoldPrice) / baseGoldPrice) * 100;
-        setPctShift(Math.max(-50, Math.min(100, Math.round(nextPct * 10) / 10)));
+    const handleSelectPctShift = (nextPct: number) => {
+        setCustomSimPrice(null);
+        setIsEditingSim(false);
+        setPctShift(nextPct);
     };
 
-    const handleLoadSample = () => {
-        const tiers = getMakingTiers(curr);
-        const defaultMaking = sharedInputs.makingPerGram > 0 ? sharedInputs.makingPerGram : tiers[1].value;
-        const defaultBudget = sharedInputs.budget > 0
-            ? sharedInputs.budget
-            : (['BHD', 'KWD', 'OMR'].includes(curr) ? 500 : ['USD', 'EUR'].includes(curr) ? 1200 : 5000);
-        setSharedInputs(prev => ({
-            ...prev,
-            goldPrice: prev.goldPrice > 0 ? prev.goldPrice : baseGoldPrice,
-            weight: prev.weight > 0 ? prev.weight : 10,
-            makingPerGram: defaultMaking,
-            budget: defaultBudget
-        }));
+    const handleNewGoldPriceInput = (valStr: string) => {
+        setSimDraft(valStr);
+        if (valStr.trim() === '') {
+            setCustomSimPrice(0);
+            return;
+        }
+        const nextPrice = parseFloat(valStr);
+        if (!isNaN(nextPrice) && nextPrice >= 0) {
+            setCustomSimPrice(nextPrice);
+        }
     };
 
     const handleUseThisGoldPrice = () => {
-        if (simulatedGoldPrice <= 0 || Math.abs(pctShift) < 0.05) return;
+        if (simulatedGoldPrice <= 0 || Math.abs(effectivePctShift) < 0.05) return;
         setSharedInputs(prev => ({ ...prev, goldPrice: simulatedGoldPrice }));
+        setCustomSimPrice(null);
+        setIsEditingSim(false);
         setPctShift(0);
         setAppliedFlash(true);
         setTimeout(() => setAppliedFlash(false), 2000);
@@ -163,8 +180,8 @@ const PriceImpactView: React.FC<PriceImpactViewProps> = ({
         ? baseGoldPrice > 0 && effectiveWeight > 0
         : baseGoldPrice > 0 && sharedInputs.budget > 0;
 
-    const isRise = pctShift > 0.05;
-    const isDrop = pctShift < -0.05;
+    const isRise = effectivePctShift > 0.05;
+    const isDrop = effectivePctShift < -0.05;
 
     // Plain-language summary values for the dark Verdict card
     let heroValue = '—';
@@ -243,16 +260,16 @@ const PriceImpactView: React.FC<PriceImpactViewProps> = ({
                                 {isRtl
                                     ? `سعر الذهب: ${curr} ${formatCurrency(simulatedGoldPrice)}/جم`
                                     : `At ${curr} ${formatCurrency(simulatedGoldPrice)}/g`}
-                                {Math.abs(pctShift) >= 0.1 && (
-                                    <span className="font-numbers"> ({pctShift > 0 ? '+' : ''}{pctShift.toFixed(1)}%)</span>
+                                {Math.abs(effectivePctShift) >= 0.1 && (
+                                    <span className="font-numbers"> ({effectivePctShift > 0 ? '+' : ''}{effectivePctShift.toFixed(1)}%)</span>
                                 )}
                             </p>
                         </div>
 
-                        {Math.abs(pctShift) >= 0.1 && (
+                        {Math.abs(effectivePctShift) >= 0.1 && (
                             <button
                                 type="button"
-                                onClick={() => setPctShift(0)}
+                                onClick={() => handleSelectPctShift(0)}
                                 className="min-h-[36px] px-3 rounded-lg text-xs font-bold transition-all active:scale-95 border whitespace-nowrap"
                                 style={{
                                     background: 'var(--verdict-surface)',
@@ -333,7 +350,7 @@ const PriceImpactView: React.FC<PriceImpactViewProps> = ({
                         ) : (
                             <p className="mt-2.5 text-xs text-white/55">
                                 {viewMode === 'buy'
-                                    ? (isRtl ? 'أدخل وزن القطعة أو جرّب المثال لترى الفرق.' : 'Enter your piece weight or try the 10g example.')
+                                    ? (isRtl ? 'أدخل وزن القطعة لترى الفرق.' : 'Enter your piece weight to see the difference.')
                                     : (isRtl ? 'أدخل ميزانيتك لترى كم جراماً تشتري.' : 'Enter your budget to see how many grams you get.')}
                             </p>
                         )}
@@ -408,13 +425,13 @@ const PriceImpactView: React.FC<PriceImpactViewProps> = ({
                     <button
                         type="button"
                         onClick={handleUseThisGoldPrice}
-                        disabled={simulatedGoldPrice <= 0 || Math.abs(pctShift) < 0.05}
+                        disabled={simulatedGoldPrice <= 0 || Math.abs(effectivePctShift) < 0.05}
                         className="w-full min-h-[48px] flex items-center justify-center gap-2 py-3 px-4 rounded-2xl text-sm font-bold transition-all duration-200 active:scale-[0.98] border disabled:opacity-40"
                         style={{
                             background: appliedFlash ? 'rgba(45, 212, 191, 0.16)' : 'var(--primary-vivid)',
                             borderColor: appliedFlash ? 'rgba(45, 212, 191, 0.4)' : 'transparent',
                             color: appliedFlash ? '#2DD4BF' : 'var(--primary-ink)',
-                            cursor: (simulatedGoldPrice <= 0 || Math.abs(pctShift) < 0.05) ? 'not-allowed' : 'pointer'
+                            cursor: (simulatedGoldPrice <= 0 || Math.abs(effectivePctShift) < 0.05) ? 'not-allowed' : 'pointer'
                         }}
                     >
                         {appliedFlash ? <Check size={16} /> : <ArrowRight size={16} />}
@@ -461,21 +478,6 @@ const PriceImpactView: React.FC<PriceImpactViewProps> = ({
                                 <span className="hidden sm:inline">{t.pageTourBtn}</span>
                             </button>
                         )}
-                        {!hasData && (
-                            <button
-                                type="button"
-                                onClick={handleLoadSample}
-                                className="min-h-[40px] flex items-center gap-1.5 px-3.5 rounded-xl text-xs font-bold transition-all active:scale-95 border whitespace-nowrap"
-                                style={{
-                                    background: 'var(--bg-input)',
-                                    borderColor: 'var(--border)',
-                                    color: 'var(--primary)'
-                                }}
-                            >
-                                <Sparkles size={13} />
-                                <span>{t.loadSamplePiece}</span>
-                            </button>
-                        )}
                     </div>
                 </div>
 
@@ -485,24 +487,43 @@ const PriceImpactView: React.FC<PriceImpactViewProps> = ({
                     className="rounded-2xl border p-4 space-y-4"
                     style={{ background: 'var(--bg-input)', borderColor: 'var(--border)' }}
                 >
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <span className="text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>
-                            {t.todayGoldPrice}:{' '}
-                            <span className="font-numbers font-extrabold" style={{ color: 'var(--text-primary)' }}>
-                                {curr} {formatCurrency(baseGoldPrice)}/{isRtl ? 'جم' : 'g'}
-                            </span>
-                        </span>
-                        {livePrice > 0 && Math.abs(spotDiffPct) >= 0.25 && (
-                            <button
-                                type="button"
-                                onClick={handleUseLive}
-                                className="text-xs font-semibold hover:underline flex items-center gap-1"
-                                style={{ color: 'var(--primary)' }}
-                            >
-                                <Sparkles size={12} />
-                                <span>{t.useLiveSpot}</span>
-                            </button>
-                        )}
+                    {/* Editable Today's Gold Price (Synced with Main Page) */}
+                    <div className="space-y-1.5 input-field-group">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <label htmlFor="impact-base-gold" className="input-field-label text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+                                {t.todayGoldPrice} ({curr}/{isRtl ? 'جم' : 'g'})
+                            </label>
+                            {livePrice > 0 && Math.abs(spotDiffPct) >= 0.25 && (
+                                <button
+                                    type="button"
+                                    onClick={handleUseLive}
+                                    className="text-xs font-semibold hover:underline flex items-center gap-1"
+                                    style={{ color: 'var(--primary)' }}
+                                >
+                                    <Sparkles size={12} />
+                                    <span>{t.useLiveSpot}</span>
+                                </button>
+                            )}
+                        </div>
+                        <div className="relative flex items-center rounded-xl input-field-box">
+                            <span className="input-field-prefix ps-3.5 font-numbers text-sm font-bold" style={{ color: 'var(--text-secondary)' }}>{curr}</span>
+                            <input
+                                id="impact-base-gold"
+                                type="number"
+                                inputMode="decimal"
+                                onFocus={(e) => {
+                                    setIsEditingBase(true);
+                                    setBaseDraft(baseGoldPrice > 0 ? String(baseGoldPrice) : '');
+                                    e.target.select();
+                                }}
+                                onBlur={() => setIsEditingBase(false)}
+                                value={isEditingBase ? baseDraft : (baseGoldPrice > 0 ? String(baseGoldPrice) : '')}
+                                onChange={(e) => handleBaseGoldPriceInput(e.target.value)}
+                                placeholder="0.00"
+                                className="w-full min-h-[46px] bg-transparent py-2 px-3 text-base font-bold font-numbers outline-none"
+                                style={{ color: 'var(--text-primary)' }}
+                            />
+                        </div>
                     </div>
 
                     {/* Quick 5-Button Choice */}
@@ -515,18 +536,18 @@ const PriceImpactView: React.FC<PriceImpactViewProps> = ({
                                 className="font-numbers text-sm font-black"
                                 style={{ color: isRise ? '#EF4444' : isDrop ? '#10B981' : 'var(--primary)' }}
                             >
-                                {pctShift > 0 ? `+${pctShift.toFixed(1)}%` : `${pctShift.toFixed(1)}%`}
+                                {effectivePctShift > 0 ? `+${effectivePctShift.toFixed(1)}%` : `${effectivePctShift.toFixed(1)}%`}
                             </span>
                         </div>
 
                         <div className="grid grid-cols-5 gap-1.5">
                             {QUICK_SHIFTS.map((preset) => {
-                                const isActive = Math.abs(pctShift - preset) < 0.25;
+                                const isActive = Math.abs(effectivePctShift - preset) < 0.25;
                                 return (
                                     <button
                                         key={preset}
                                         type="button"
-                                        onClick={() => setPctShift(preset)}
+                                        onClick={() => handleSelectPctShift(preset)}
                                         className="min-h-[42px] px-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all active:scale-95 border whitespace-nowrap"
                                         style={isActive
                                             ? { background: 'var(--primary-vivid)', color: 'var(--primary-ink)', borderColor: 'var(--primary-vivid)' }
@@ -545,23 +566,23 @@ const PriceImpactView: React.FC<PriceImpactViewProps> = ({
                             min={-25}
                             max={25}
                             step={0.5}
-                            value={Math.max(-25, Math.min(25, pctShift))}
-                            onChange={e => setPctShift(parseFloat(e.target.value))}
+                            value={Math.max(-25, Math.min(25, effectivePctShift))}
+                            onChange={e => handleSelectPctShift(parseFloat(e.target.value))}
                             className="w-full h-2 rounded-lg appearance-none cursor-pointer accent-[#C68A1E] mt-1"
                             style={{ background: 'var(--bg-muted)' }}
                         />
                     </div>
 
-                    {/* Or type exact New Gold Price */}
+                    {/* Or type exact Expected Gold Price */}
                     <div className="space-y-1.5 input-field-group">
                         <div className="flex items-center justify-between gap-2">
                             <label htmlFor="impact-new-gold" className="input-field-label text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
                                 {t.newGoldPrice} ({curr}/{isRtl ? 'جم' : 'g'})
                             </label>
-                            {Math.abs(pctShift) >= 0.1 && (
+                            {Math.abs(effectivePctShift) >= 0.1 && (
                                 <button
                                     type="button"
-                                    onClick={() => setPctShift(0)}
+                                    onClick={() => handleSelectPctShift(0)}
                                     className="text-xs font-semibold hover:underline flex items-center gap-1"
                                     style={{ color: 'var(--text-secondary)' }}
                                 >
@@ -576,8 +597,13 @@ const PriceImpactView: React.FC<PriceImpactViewProps> = ({
                                 id="impact-new-gold"
                                 type="number"
                                 inputMode="decimal"
-                                onFocus={e => e.target.select()}
-                                value={simulatedGoldPrice || ''}
+                                onFocus={(e) => {
+                                    setIsEditingSim(true);
+                                    setSimDraft(simulatedGoldPrice > 0 ? String(simulatedGoldPrice) : '');
+                                    e.target.select();
+                                }}
+                                onBlur={() => setIsEditingSim(false)}
+                                value={isEditingSim ? simDraft : (simulatedGoldPrice > 0 ? String(simulatedGoldPrice) : '')}
                                 onChange={e => handleNewGoldPriceInput(e.target.value)}
                                 placeholder="0.00"
                                 className="w-full min-h-[48px] bg-transparent py-2.5 px-3 text-lg font-bold font-numbers outline-none"
@@ -716,11 +742,11 @@ const PriceImpactView: React.FC<PriceImpactViewProps> = ({
                                 </thead>
                                 <tbody>
                                     {guideRows.map((row) => {
-                                        const isSelected = Math.abs(pctShift - row.pctChange) < 0.25;
+                                        const isSelected = Math.abs(effectivePctShift - row.pctChange) < 0.25;
                                         return (
                                             <tr
                                                 key={row.pctChange}
-                                                onClick={() => setPctShift(row.pctChange)}
+                                                onClick={() => handleSelectPctShift(row.pctChange)}
                                                 className="border-b last:border-b-0 cursor-pointer transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.03]"
                                                 style={{
                                                     borderColor: 'var(--border)',

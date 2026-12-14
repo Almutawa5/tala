@@ -133,23 +133,31 @@ function App() {
     photo?: string;
   }>({ goldPrice: 0, itemPrice: 0, weight: 0, makingPerGram: 0, stoneWeight: 0, budget: 0, photo: '' });
   const lastAutoLivePriceRef = useRef<number>(0);
+  const lastCurrencyKaratRef = useRef<string>(`${settings.currency}_${settings.karat}`);
 
   // State to trigger price updates in child components
   const [livePriceTrigger, setLivePriceTrigger] = useState<((price: string) => void) | null>(null);
 
   // Keep shared goldPrice synced automatically whenever livePrice updates (e.g. Karat/Currency change),
-  // unless the user manually typed a custom spot price
+  // unless the user manually typed a custom spot price for the current currency & karat
   useEffect(() => {
+    const currentKey = `${settings.currency}_${settings.karat}`;
+    const currencyOrKaratChanged = lastCurrencyKaratRef.current !== currentKey;
+    if (currencyOrKaratChanged) {
+      lastCurrencyKaratRef.current = currentKey;
+      lastAutoLivePriceRef.current = 0;
+    }
+
     if (price <= 0) return;
     const roundedPrice = Math.ceil(price * 100) / 100;
     setSharedInputs(prev => {
-      if (prev.goldPrice === 0 || prev.goldPrice === lastAutoLivePriceRef.current) {
+      if (currencyOrKaratChanged || prev.goldPrice === 0 || prev.goldPrice === lastAutoLivePriceRef.current) {
         lastAutoLivePriceRef.current = roundedPrice;
         return { ...prev, goldPrice: roundedPrice };
       }
       return prev;
     });
-  }, [price]);
+  }, [price, settings.currency, settings.karat]);
 
   const handleUseLivePrice = () => {
     if (price > 0) {

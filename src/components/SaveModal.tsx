@@ -3,6 +3,7 @@ import { X, Save } from 'lucide-react';
 import { translations, Language } from '../utils/translations';
 import BottomSheet from './BottomSheet';
 import PiecePhotoInput from './PiecePhotoInput';
+import { isSafePiecePhotoDataUrl } from '../utils/image';
 
 interface SaveModalProps {
     isOpen: boolean;
@@ -20,7 +21,7 @@ const SaveModal: React.FC<SaveModalProps> = ({ isOpen, onClose, onConfirm, langu
     useEffect(() => {
         if (isOpen) {
             setName('');
-            setPhoto(initialPhoto || '');
+            setPhoto(isSafePiecePhotoDataUrl(initialPhoto) ? initialPhoto : '');
         }
     }, [isOpen, initialPhoto]);
 

@@ -1,6 +1,41 @@
+const ALLOWED_INPUT_IMAGE_TYPES = new Set([
+    'image/jpeg',
+    'image/jpg',
+    'image/png',
+    'image/webp',
+    'image/gif',
+    'image/heic',
+    'image/heif',
+    'image/avif',
+]);
+
+const SAFE_PIECE_PHOTO_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const MAX_PIECE_PHOTO_LENGTH = 220000;
+
+export function isSafePiecePhotoDataUrl(value: unknown): value is string {
+    return (
+        typeof value === 'string' &&
+        value.length > 0 &&
+        value.length <= MAX_PIECE_PHOTO_LENGTH &&
+        SAFE_PIECE_PHOTO_RE.test(value)
+    );
+}
+
+export function isSafeHttpUrl(value: unknown): value is string {
+    if (typeof value !== 'string' || value.length === 0 || value.length > 500) {
+        return false;
+    }
+    try {
+        const parsed = new URL(value);
+        return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    } catch {
+        return false;
+    }
+}
+
 export async function compressPieceImage(file: File): Promise<string> {
-    if (!file.type.startsWith('image/')) {
-        throw new Error('Selected file is not an image.');
+    if (!ALLOWED_INPUT_IMAGE_TYPES.has(file.type.toLowerCase())) {
+        throw new Error('Selected file is not a supported raster image.');
     }
 
     const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -40,7 +75,7 @@ export async function compressPieceImage(file: File): Promise<string> {
     canvas.height = Math.max(1, height);
     const ctx = canvas.getContext('2d');
     if (!ctx) {
-        return dataUrl;
+        throw new Error('Unable to process image safely.');
     }
 
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
@@ -51,5 +86,9 @@ export async function compressPieceImage(file: File): Promise<string> {
     if (result.length > 180000) {
         result = canvas.toDataURL('image/jpeg', 0.5);
     }
+    if (!isSafePiecePhotoDataUrl(result)) {
+        throw new Error('Processed image exceeds allowed size or format.');
+    }
     return result;
 }
+
