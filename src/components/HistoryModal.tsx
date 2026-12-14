@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Trash2, RotateCcw, Clock, Edit2, Check, Download, CheckCircle2, Loader2 } from 'lucide-react';
+import { X, Trash2, RotateCcw, Clock, Edit2, Check, Download, CheckCircle2, Loader2, TrendingUp, TrendingDown } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { translations, Language } from '../utils/translations';
 import { formatCurrency } from '../utils/calculations';
@@ -7,6 +7,8 @@ import { HistoryItem } from '../hooks/useHistory';
 import BottomSheet from './BottomSheet';
 import { GoogleMark } from './AccountModal';
 import { isSafePiecePhotoDataUrl } from '../utils/image';
+
+const KARATS = ['18', '21', '22', '24'] as const;
 
 interface HistoryModalProps {
     isOpen: boolean;
@@ -17,6 +19,8 @@ interface HistoryModalProps {
     onRestore: (item: HistoryItem) => void;
     onRename: (id: number, name: string) => void;
     language: Language;
+    getSpotPrice?: (currency?: string, karat?: string) => number;
+    currentKarat?: string;
     user?: User | null;
     authBusy?: boolean;
     isCloudSynced?: boolean;
@@ -32,6 +36,8 @@ const HistoryModal: React.FC<HistoryModalProps> = ({
     onRestore,
     onRename,
     language,
+    getSpotPrice,
+    currentKarat = '21',
     user = null,
     authBusy = false,
     isCloudSynced = false,
@@ -41,12 +47,14 @@ const HistoryModal: React.FC<HistoryModalProps> = ({
     const [editName, setEditName] = useState('');
     const [confirmingClear, setConfirmingClear] = useState(false);
     const [previewItem, setPreviewItem] = useState<HistoryItem | null>(null);
+    const [karatOverrides, setKaratOverrides] = useState<Record<number, string>>({});
 
     useEffect(() => {
         if (!isOpen) {
             setConfirmingClear(false);
             setEditingId(null);
             setPreviewItem(null);
+            setKaratOverrides({});
         }
     }, [isOpen]);
 
@@ -73,6 +81,12 @@ const HistoryModal: React.FC<HistoryModalProps> = ({
     const cancelEditing = () => {
         setEditingId(null);
         setEditName('');
+    };
+
+    const cycleCardKarat = (id: number, activeKarat: string) => {
+        const idx = KARATS.indexOf(activeKarat as typeof KARATS[number]);
+        const next = KARATS[(idx + 1) % KARATS.length];
+        setKaratOverrides((prev) => ({ ...prev, [id]: next }));
     };
 
     return (
@@ -143,7 +157,22 @@ const HistoryModal: React.FC<HistoryModalProps> = ({
                         <p className="text-sm">{t.noHistory}</p>
                     </div>
                 ) : (
-                    history.map(item => (
+                    history.map(item => {
+                        const activeKarat = karatOverrides[item.id] || item.karat || currentKarat || '21';
+                        const savedSpot = item.inputs.goldPrice || 0;
+                        const todaySpot = getSpotPrice ? getSpotPrice(item.currency, activeKarat) : 0;
+                        const hasSpotComparison = savedSpot > 0 && todaySpot > 0;
+                        const diffPerGram = todaySpot - savedSpot;
+                        const pctChange = savedSpot > 0 ? (diffPerGram / savedSpot) * 100 : 0;
+                        const isFlat = Math.abs(pctChange) < 0.05;
+                        const isGain = diffPerGram >= 0;
+                        const netWeight = item.inputs.weight > 0
+                            ? Math.max(0, item.inputs.weight - (item.inputs.stoneWeight || 0))
+                            : 0;
+                        const totalValueDelta = netWeight > 0 ? diffPerGram * netWeight : 0;
+                        const gramUnit = isAr ? 'جم' : 'g';
+
+                        return (
                         <div
                             key={item.id}
                             className="rounded-2xl p-3.5 transition-colors shadow-sm border"
@@ -154,13 +183,30 @@ const HistoryModal: React.FC<HistoryModalProps> = ({
                         >
                             <div className="flex justify-between items-start mb-2 gap-2">
                                 <div className="flex flex-col flex-1 min-w-0">
-                                    <div className="flex items-center gap-2 mb-1">
+                                    <div className="flex items-center gap-1.5 mb-1 flex-wrap">
                                         <span
                                             className="text-xs font-bold whitespace-nowrap"
                                             style={{ color: item.type === 'breakdown' ? 'var(--primary)' : item.type === 'estimator' ? 'var(--craft-accent)' : '#38BDF8' }}
                                         >
                                             {item.type === 'breakdown' ? t.breakdownType : item.type === 'estimator' ? t.estimatorType : t.budgetType}
                                         </span>
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                cycleCardKarat(item.id, activeKarat);
+                                            }}
+                                            title={t.savedTapKaratHint}
+                                            aria-label={`${activeKarat}K — ${t.savedTapKaratHint}`}
+                                            className="px-1.5 py-0.5 rounded-md border font-numbers text-[11px] font-extrabold transition-colors hover:opacity-85 active:scale-95"
+                                            style={{
+                                                background: 'var(--primary-soft)',
+                                                borderColor: 'var(--border)',
+                                                color: 'var(--primary)'
+                                            }}
+                                        >
+                                            {activeKarat}K
+                                        </button>
                                         <span aria-hidden="true" className="text-xs opacity-40">·</span>
 
                                         {editingId === item.id ? (
@@ -311,8 +357,56 @@ const HistoryModal: React.FC<HistoryModalProps> = ({
                                 )}
                                 </div>
                             </div>
+
+                            {hasSpotComparison && (
+                                <div
+                                    className="mt-2.5 pt-2.5 border-t flex items-center justify-between gap-2 flex-wrap text-xs"
+                                    style={{ borderColor: 'var(--border)' }}
+                                >
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                        {isFlat ? null : isGain ? (
+                                            <TrendingUp size={14} className="text-emerald-500 shrink-0" />
+                                        ) : (
+                                            <TrendingDown size={14} className="text-rose-500 shrink-0" />
+                                        )}
+                                        <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                                            {activeKarat}K {t.savedVsTodayLabel}:
+                                        </span>
+                                        <span className="font-numbers font-bold" style={{ color: 'var(--text-primary)' }}>
+                                            {formatCurrency(todaySpot)} {item.currency}/{gramUnit}
+                                        </span>
+                                    </div>
+
+                                    {isFlat ? (
+                                        <span className="font-semibold text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                                            {t.savedSameAsToday}
+                                        </span>
+                                    ) : (
+                                        <div className="flex items-center gap-1.5 ms-auto flex-wrap">
+                                            <span
+                                                className="font-numbers font-extrabold px-1.5 py-0.5 rounded-md text-[11px]"
+                                                style={{
+                                                    background: isGain ? 'rgba(16, 185, 129, 0.14)' : 'rgba(239, 68, 68, 0.14)',
+                                                    color: isGain ? '#10B981' : '#EF4444',
+                                                }}
+                                            >
+                                                {isGain ? '+' : '-'}{Math.abs(pctChange).toFixed(1)}%
+                                            </span>
+                                            {netWeight > 0 && (
+                                                <span
+                                                    className="font-numbers font-bold text-[11px]"
+                                                    style={{ color: isGain ? '#10B981' : '#EF4444' }}
+                                                >
+                                                    ({isGain ? '+' : '-'}{formatCurrency(Math.abs(totalValueDelta))} {item.currency} {t.savedGoldValueDelta})
+                                                </span>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                         </div>
-                    ))
+                        );
+                    })
                 )}
             </div>
 

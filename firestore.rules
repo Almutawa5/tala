@@ -129,7 +129,7 @@ service cloud.firestore {
         data.language is string &&
         data.language.size() <= 8 &&
         data.language in ['en', 'ar'] &&
-        (!('tab' in data) || (data.tab is string && data.tab.size() <= 24 && data.tab in ['breakdown', 'estimator', 'budget', 'impact', 'guide'])) &&
+        (!('tab' in data) || (data.tab is string && data.tab.size() <= 24 && data.tab in ['breakdown', 'estimator', 'budget', 'impact', 'trends', 'guide'])) &&
         (!('calcType' in data) || (data.calcType is string && data.calcType.size() <= 24)) &&
         (!('currency' in data) || (data.currency is string && data.currency.size() <= 8 && data.currency in ['BHD', 'SAR', 'AED', 'QAR', 'KWD', 'OMR', 'USD'])) &&
         (!('karat' in data) || (data.karat is string && data.karat.size() <= 4 && data.karat in ['18', '21', '22', '24'])) &&
@@ -223,7 +223,7 @@ service cloud.firestore {
 
     function isValidCalculation(data, userId) {
       return data.keys().hasAll(['id', 'userId', 'timestamp', 'type', 'currency', 'inputs', 'results', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'userId', 'timestamp', 'type', 'currency', 'name', 'photo', 'inputs', 'results', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'timestamp', 'type', 'currency', 'karat', 'name', 'photo', 'inputs', 'results', 'createdAt', 'updatedAt']) &&
         data.id is number &&
         data.id > 0 &&
         data.userId is string &&
@@ -239,6 +239,7 @@ service cloud.firestore {
         data.currency is string &&
         data.currency.size() <= 8 &&
         data.currency in ['BHD', 'SAR', 'AED', 'QAR', 'KWD', 'OMR', 'USD'] &&
+        (!('karat' in data) || (data.karat is string && data.karat.size() <= 4 && data.karat in ['18', '21', '22', '24'])) &&
         (!('name' in data) || (data.name is string && data.name.size() <= 120)) &&
         (!('photo' in data) || (data.photo is string && data.photo.size() <= 220000 && data.photo.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'))) &&
         isValidCalcInputs(data.inputs) &&
@@ -289,7 +290,7 @@ service cloud.firestore {
         allow create: if isValidId(userId) && isValidId(calculationId) && isOwner(userId) && isValidCalculation(incoming(), userId) && incoming().createdAt == request.time && incoming().updatedAt == request.time && exists(/databases/$(database)/documents/users/$(userId));
         allow update: if isValidId(userId) && isValidId(calculationId) && isOwner(userId) && isValidCalculation(incoming(), userId) && incoming().id == existing().id && incoming().userId == existing().userId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['inputs', 'results', 'currency', 'name', 'photo', 'timestamp', 'type', 'updatedAt'])
+          incoming().diff(existing()).affectedKeys().hasOnly(['inputs', 'results', 'currency', 'karat', 'name', 'photo', 'timestamp', 'type', 'updatedAt'])
         );
         allow delete: if isValidId(userId) && isValidId(calculationId) && isOwner(userId);
       }

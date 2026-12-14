@@ -229,5 +229,11 @@ export const useGoldPrice = (currency: string, karat: string) => {
 
     const price = computeLocalGramPrice(priceUSD, currency, karat, fxRates);
 
-    return { price, loading, error, lastUpdated, isCached, refresh: fetchPrice };
+    const getSpotPrice = useCallback(
+        (targetCurrency: string = currency, targetKarat: string = karat) =>
+            computeLocalGramPrice(priceUSD, targetCurrency, targetKarat, fxRates),
+        [priceUSD, fxRates, currency, karat]
+    );
+
+    return { price, loading, error, lastUpdated, isCached, refresh: fetchPrice, getSpotPrice };
 };

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
     TrendingUp,
     TrendingDown,
@@ -38,6 +38,8 @@ interface PriceImpactViewProps {
     livePrice: number;
     sharedInputs: SharedInputs;
     setSharedInputs: React.Dispatch<React.SetStateAction<SharedInputs>>;
+    pendingSimPrice?: number | null;
+    onConsumePendingSim?: () => void;
     onStartTour?: () => void;
 }
 
@@ -50,6 +52,8 @@ const PriceImpactView: React.FC<PriceImpactViewProps> = ({
     livePrice,
     sharedInputs,
     setSharedInputs,
+    pendingSimPrice = null,
+    onConsumePendingSim,
     onStartTour
 }) => {
     const t = translations[settings.language];
@@ -68,6 +72,16 @@ const PriceImpactView: React.FC<PriceImpactViewProps> = ({
     const [isEditingSim, setIsEditingSim] = useState(false);
     const [simDraft, setSimDraft] = useState('');
     const [appliedFlash, setAppliedFlash] = useState(false);
+
+    useEffect(() => {
+        if (pendingSimPrice !== null && pendingSimPrice > 0) {
+            const rounded = Math.round(pendingSimPrice * 100) / 100;
+            setCustomSimPrice(rounded);
+            setIsEditingSim(false);
+            setSimDraft(String(rounded));
+            onConsumePendingSim?.();
+        }
+    }, [pendingSimPrice, onConsumePendingSim]);
 
     const baseGoldPrice = sharedInputs.goldPrice > 0
         ? sharedInputs.goldPrice

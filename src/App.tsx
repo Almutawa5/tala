@@ -6,6 +6,7 @@ import BreakdownView from './components/BreakdownView';
 import EstimatorView from './components/EstimatorView';
 import BudgetView from './components/BudgetView';
 import PriceImpactView from './components/PriceImpactView';
+import GoldHistoryChart from './components/GoldHistoryChart';
 import GuideView from './components/GuideView';
 import GuidedTour, { TourId } from './components/GuidedTour';
 import SettingsModal from './components/SettingsModal';
@@ -36,7 +37,7 @@ function App() {
     signOutUser,
     saveRemotePreferences,
   } = useAuth();
-  const { price, loading, lastUpdated, isCached, refresh } = useGoldPrice(settings.currency, settings.karat);
+  const { price, loading, lastUpdated, isCached, refresh, getSpotPrice } = useGoldPrice(settings.currency, settings.karat);
   const {
     history,
     isCloudSynced,
@@ -66,6 +67,7 @@ function App() {
   const [isAccountOpen, setIsAccountOpen] = useState(false);
   const [isTourOpen, setIsTourOpen] = useState(false);
   const [tourId, setTourId] = useState<TourId>('overview');
+  const [pendingSimPrice, setPendingSimPrice] = useState<number | null>(null);
 
   const appliedPrefsUidRef = useRef<string | null>(null);
 
@@ -198,7 +200,8 @@ function App() {
         pendingSave.results,
         settings.currency,
         name,
-        photo
+        photo,
+        settings.karat
       );
       if (photo !== sharedInputs.photo) {
         setSharedInputs(prev => ({ ...prev, photo }));
@@ -306,7 +309,23 @@ function App() {
             livePrice={price}
             sharedInputs={sharedInputs}
             setSharedInputs={setSharedInputs}
+            pendingSimPrice={pendingSimPrice}
+            onConsumePendingSim={() => setPendingSimPrice(null)}
             onStartTour={() => handleStartTour('impact')}
+          />
+        ) : activeTab === 'trends' ? (
+          <GoldHistoryChart
+            currency={settings.currency}
+            activeKarat={settings.karat}
+            language={settings.language}
+            getSpotPrice={getSpotPrice}
+            onSimulatePrice={(pricePerGram, karat) => {
+              if (karat !== settings.karat) {
+                handleUpdateSettings({ karat });
+              }
+              setPendingSimPrice(Math.round(pricePerGram * 100) / 100);
+              handleTabChange('impact');
+            }}
           />
         ) : (
           <GuideView
@@ -346,6 +365,8 @@ function App() {
         onRestore={handleRestore}
         onRename={renameCalculation}
         language={settings.language}
+        getSpotPrice={getSpotPrice}
+        currentKarat={settings.karat}
         user={user}
         authBusy={authBusy}
         isCloudSynced={isCloudSynced}

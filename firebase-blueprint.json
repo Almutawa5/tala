@@ -210,6 +210,11 @@
           "enum": ["BHD", "SAR", "AED", "QAR", "KWD", "OMR", "USD"],
           "maxLength": 8
         },
+        "karat": {
+          "type": "string",
+          "enum": ["18", "21", "22", "24"],
+          "maxLength": 4
+        },
         "name": {
           "type": "string",
           "maxLength": 120

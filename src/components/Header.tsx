@@ -2,7 +2,7 @@ import React from 'react';
 import { formatCurrency } from '../utils/calculations';
 import { translations } from '../utils/translations';
 import { Settings as SettingsType } from '../hooks/useSettings';
-import { Settings, HelpCircle, Clock, PieChart, Calculator, Wallet, Gem, Moon, Sun, TrendingUp, BookOpen } from 'lucide-react';
+import { Settings, HelpCircle, Clock, PieChart, Calculator, Wallet, Gem, Moon, Sun, TrendingUp, LineChart, BookOpen } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { triggerEclipseTransition } from '../utils/themeTransition';
 import PWAInstallButton from './PWAInstallButton';
@@ -98,6 +98,7 @@ const Header: React.FC<HeaderProps> = ({
                         { id: 'estimator', label: t.tabEstimator, icon: <Calculator size={15} /> },
                         { id: 'budget', label: t.tabBudget, icon: <Wallet size={15} /> },
                         { id: 'impact', label: t.tabImpact, icon: <TrendingUp size={15} /> },
+                        { id: 'trends', label: t.tabTrends, icon: <LineChart size={15} /> },
                         { id: 'guide', label: t.tabGuide, icon: <BookOpen size={15} /> }
                     ].map((tab) => {
                         const isActive = activeTab === tab.id;

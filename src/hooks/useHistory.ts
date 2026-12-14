@@ -18,6 +18,7 @@ import { isSafePiecePhotoDataUrl } from '../utils/image';
 const MAX_HISTORY = 50;
 const LOCAL_STORAGE_KEY = 'goldCalc_history';
 const ALLOWED_CURRENCIES = new Set(['BHD', 'SAR', 'AED', 'QAR', 'KWD', 'OMR', 'USD']);
+const ALLOWED_KARATS = new Set(['18', '21', '22', '24']);
 const ALLOWED_TYPES = new Set(['breakdown', 'estimator', 'budget']);
 const ALLOWED_INPUT_KEYS = ['goldPrice', 'weight', 'itemPrice', 'makingPerGram', 'sellerPrice', 'stoneWeight', 'budget'] as const;
 const ALLOWED_RESULT_KEYS = ['vatAmount', 'priceNoVat', 'rawGoldCost', 'totalMaking', 'makingPerGram', 'totalPrice', 'maxWeight', 'costPerGramInclVat'] as const;
@@ -50,6 +51,7 @@ export interface HistoryItem {
     inputs: HistoryInput;
     results: HistoryResult;
     currency: string;
+    karat?: string;
     name?: string;
     photo?: string;
 }
@@ -86,6 +88,7 @@ function readLocalHistory(): HistoryItem[] {
                     inputs: sanitizeInputs(item.inputs),
                     results: sanitizeResults(item.results),
                     currency: ALLOWED_CURRENCIES.has(item.currency) ? item.currency : 'BHD',
+                    ...(ALLOWED_KARATS.has(String(item.karat)) ? { karat: String(item.karat) } : {}),
                     ...(typeof item.name === 'string' && item.name ? { name: item.name.slice(0, 120) } : {}),
                     ...(safePhoto ? { photo: safePhoto } : {}),
                 };
@@ -128,6 +131,7 @@ function sanitizeResults(results: HistoryResult): HistoryResult {
 function buildCloudPayload(item: HistoryItem, userId: string) {
     const safeType = ALLOWED_TYPES.has(item.type) ? item.type : 'breakdown';
     const safeCurrency = ALLOWED_CURRENCIES.has(item.currency) ? item.currency : 'BHD';
+    const safeKarat = ALLOWED_KARATS.has(String(item.karat)) ? String(item.karat) : '';
     const safeTimestamp = (item.timestamp || new Date().toISOString()).slice(0, 40);
     const safeName = typeof item.name === 'string' ? item.name.slice(0, 120) : '';
     const safePhoto = isSafePiecePhotoDataUrl(item.photo) ? item.photo : '';
@@ -138,6 +142,7 @@ function buildCloudPayload(item: HistoryItem, userId: string) {
         timestamp: safeTimestamp,
         type: safeType,
         currency: safeCurrency,
+        ...(safeKarat ? { karat: safeKarat } : {}),
         ...(safeName ? { name: safeName } : {}),
         ...(safePhoto ? { photo: safePhoto } : {}),
         inputs: sanitizeInputs(item.inputs),
@@ -197,6 +202,7 @@ export const useHistory = (options: UseHistoryOptions = {}) => {
                             inputs: data.inputs as HistoryInput,
                             results: data.results as HistoryResult,
                             currency: String(data.currency || 'BHD'),
+                            ...(ALLOWED_KARATS.has(String(data.karat)) ? { karat: String(data.karat) } : {}),
                             ...(typeof data.name === 'string' && data.name ? { name: data.name } : {}),
                             ...(isSafePiecePhotoDataUrl(data.photo) ? { photo: data.photo } : {}),
                         };
@@ -272,9 +278,11 @@ export const useHistory = (options: UseHistoryOptions = {}) => {
             results: HistoryResult,
             currency: string,
             name: string = '',
-            photo: string = ''
+            photo: string = '',
+            karat?: string
         ) => {
             const safePhoto = isSafePiecePhotoDataUrl(photo) ? photo : '';
+            const safeKarat = karat && ALLOWED_KARATS.has(String(karat)) ? String(karat) : undefined;
             const newItem: HistoryItem = {
                 id: Date.now(),
                 timestamp: new Date().toISOString(),
@@ -282,6 +290,7 @@ export const useHistory = (options: UseHistoryOptions = {}) => {
                 inputs,
                 results,
                 currency,
+                ...(safeKarat ? { karat: safeKarat } : {}),
                 name: name.slice(0, 120),
                 ...(safePhoto ? { photo: safePhoto } : {}),
             };
