@@ -23,7 +23,7 @@
         },
         "currency": {
           "type": "string",
-          "enum": ["BHD", "SAR", "AED", "QAR", "USD"],
+          "enum": ["BHD", "SAR", "AED", "QAR", "KWD", "OMR", "USD"],
           "maxLength": 8
         },
         "karat": {
@@ -207,7 +207,7 @@
         },
         "currency": {
           "type": "string",
-          "enum": ["BHD", "SAR", "AED", "QAR", "USD"],
+          "enum": ["BHD", "SAR", "AED", "QAR", "KWD", "OMR", "USD"],
           "maxLength": 8
         },
         "name": {

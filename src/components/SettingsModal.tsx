@@ -235,6 +235,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                         <option value="SAR">{isRtl ? 'ريال سعودي (SAR)' : 'Saudi Riyal (SAR)'}</option>
                         <option value="QAR">{isRtl ? 'ريال قطري (QAR)' : 'Qatari Riyal (QAR)'}</option>
                         <option value="AED">{isRtl ? 'درهم إماراتي (AED)' : 'UAE Dirham (AED)'}</option>
+                        <option value="KWD">{isRtl ? 'دينار كويتي (KWD)' : 'Kuwaiti Dinar (KWD)'}</option>
+                        <option value="OMR">{isRtl ? 'ريال عماني (OMR)' : 'Omani Rial (OMR)'}</option>
                         <option value="USD">{isRtl ? 'دولار أمريكي (USD)' : 'US Dollar (USD)'}</option>
                     </select>
                 </div>

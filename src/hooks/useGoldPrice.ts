@@ -1,11 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
 
-const EXCHANGE_RATES: Record<string, number> = {
+const DEFAULT_EXCHANGE_RATES: Record<string, number> = {
     'USD': 1,
     'BHD': 0.376,
     'SAR': 3.75,
     'QAR': 3.64,
-    'AED': 3.6725
+    'AED': 3.6725,
+    'KWD': 0.307,
+    'OMR': 0.3845,
 };
 
 const CACHE_KEY = 'tala_cached_xau_usd';
@@ -14,6 +16,7 @@ const DEFAULT_FALLBACK_USD_OZ = 2650.00;
 interface CachedGoldRate {
     priceUSD_oz: number;
     timestamp: string;
+    fxRates?: Record<string, number>;
 }
 
 function readCachedGoldRate(): CachedGoldRate | null {
@@ -30,9 +33,14 @@ function readCachedGoldRate(): CachedGoldRate | null {
     }
 }
 
-function computeLocalGramPrice(priceUSD_oz: number, currency: string, karat: string): number {
+function computeLocalGramPrice(
+    priceUSD_oz: number,
+    currency: string,
+    karat: string,
+    fxRates: Record<string, number>
+): number {
     const priceUSD_gram_24k = priceUSD_oz / 31.1035;
-    const rate = EXCHANGE_RATES[currency] || 1;
+    const rate = fxRates[currency] || DEFAULT_EXCHANGE_RATES[currency] || 1;
     const priceLocal_gram_24k = priceUSD_gram_24k * rate;
     const karatFactor = parseInt(karat, 10) / 24;
     return priceLocal_gram_24k * karatFactor;
@@ -42,6 +50,12 @@ export const useGoldPrice = (currency: string, karat: string) => {
     const [priceUSD, setPriceUSD] = useState<number>(() => {
         const cached = readCachedGoldRate();
         return cached ? cached.priceUSD_oz : DEFAULT_FALLBACK_USD_OZ;
+    });
+    const [fxRates, setFxRates] = useState<Record<string, number>>(() => {
+        const cached = readCachedGoldRate();
+        return cached?.fxRates
+            ? { ...DEFAULT_EXCHANGE_RATES, ...cached.fxRates }
+            : DEFAULT_EXCHANGE_RATES;
     });
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -59,6 +73,9 @@ export const useGoldPrice = (currency: string, karat: string) => {
         if (typeof navigator !== 'undefined' && !navigator.onLine) {
             if (cached) {
                 setPriceUSD(cached.priceUSD_oz);
+                if (cached.fxRates) {
+                    setFxRates({ ...DEFAULT_EXCHANGE_RATES, ...cached.fxRates });
+                }
                 setLastUpdated(new Date(cached.timestamp));
                 setIsCached(true);
             }
@@ -71,6 +88,32 @@ export const useGoldPrice = (currency: string, karat: string) => {
 
         try {
             let liveUsdOz: number | null = null;
+            let liveFxRates: Record<string, number> = { ...DEFAULT_EXCHANGE_RATES };
+
+            const fxPromise = (async () => {
+                try {
+                    const fxRes = await fetch(
+                        'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json',
+                        { signal: controller.signal }
+                    );
+                    if (fxRes.ok) {
+                        const fxData = await fxRes.json();
+                        const usd = fxData?.usd;
+                        if (usd && typeof usd === 'object') {
+                            const nextFx: Record<string, number> = { ...DEFAULT_EXCHANGE_RATES };
+                            for (const code of ['BHD', 'SAR', 'QAR', 'AED', 'KWD', 'OMR']) {
+                                const val = usd[code.toLowerCase()];
+                                if (typeof val === 'number' && val > 0) {
+                                    nextFx[code] = val;
+                                }
+                            }
+                            liveFxRates = nextFx;
+                        }
+                    }
+                } catch {
+                    // Keep default pegged/fallback FX rates
+                }
+            })();
 
             try {
                 const response = await fetch('https://api.gold-api.com/price/XAU', {
@@ -104,14 +147,18 @@ export const useGoldPrice = (currency: string, karat: string) => {
                 }
             }
 
+            await fxPromise;
+
             if (liveUsdOz !== null) {
                 const now = new Date();
                 setPriceUSD(liveUsdOz);
+                setFxRates(liveFxRates);
                 setLastUpdated(now);
                 setIsCached(false);
                 try {
                     localStorage.setItem(CACHE_KEY, JSON.stringify({
                         priceUSD_oz: liveUsdOz,
+                        fxRates: liveFxRates,
                         timestamp: now.toISOString()
                     }));
                 } catch {
@@ -122,12 +169,18 @@ export const useGoldPrice = (currency: string, karat: string) => {
 
             if (cached) {
                 setPriceUSD(cached.priceUSD_oz);
+                if (cached.fxRates) {
+                    setFxRates({ ...DEFAULT_EXCHANGE_RATES, ...cached.fxRates });
+                }
                 setLastUpdated(new Date(cached.timestamp));
                 setIsCached(true);
             }
         } catch (err) {
             if (cached) {
                 setPriceUSD(cached.priceUSD_oz);
+                if (cached.fxRates) {
+                    setFxRates({ ...DEFAULT_EXCHANGE_RATES, ...cached.fxRates });
+                }
                 setLastUpdated(new Date(cached.timestamp));
                 setIsCached(true);
             } else if (err instanceof Error) {
@@ -154,7 +207,7 @@ export const useGoldPrice = (currency: string, karat: string) => {
         };
     }, [fetchPrice]);
 
-    const price = computeLocalGramPrice(priceUSD, currency, karat);
+    const price = computeLocalGramPrice(priceUSD, currency, karat, fxRates);
 
     return { price, loading, error, lastUpdated, isCached, refresh: fetchPrice };
 };

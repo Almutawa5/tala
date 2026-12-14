@@ -29,7 +29,7 @@ export interface AuthState {
     saveRemotePreferences: (prefs: Settings) => Promise<void>;
 }
 
-const ALLOWED_CURRENCIES = new Set(['BHD', 'SAR', 'AED', 'QAR', 'USD']);
+const ALLOWED_CURRENCIES = new Set(['BHD', 'SAR', 'AED', 'QAR', 'KWD', 'OMR', 'USD']);
 const ALLOWED_KARATS = new Set(['18', '21', '22', '24']);
 
 function sanitizePreferences(prefs: Settings) {
@@ -147,6 +147,7 @@ export function useAuth(): AuthState {
             await signInWithPopup(auth, googleProvider);
             return true;
         } catch (error: unknown) {
+            console.error('Google sign-in error:', error);
             const code = typeof error === 'object' && error !== null && 'code' in error
                 ? String((error as { code?: string }).code)
                 : '';
@@ -156,17 +157,38 @@ export function useAuth(): AuthState {
                 return false;
             }
 
-            if (code === 'auth/popup-blocked') {
+            const host = typeof window !== 'undefined' ? window.location.hostname : '';
+
+            if (code === 'auth/unauthorized-domain') {
+                setAuthError(
+                    language === 'ar'
+                        ? `هذا النطاق (${host}) غير مضاف في النطاقات المصرح بها في Firebase. أضفه من: Firebase Console ← Authentication ← Settings ← Authorized domains.`
+                        : `This domain (${host}) is not authorized in Firebase. Add it under Firebase Console → Authentication → Settings → Authorized domains.`
+                );
+            } else if (code === 'auth/operation-not-allowed') {
+                setAuthError(
+                    language === 'ar'
+                        ? 'تسجيل الدخول بحساب جوجل غير مفعّل في مشروع Firebase. يرجى تفعيله من: Authentication ← Sign-in method ← Google.'
+                        : 'Google sign-in is not enabled in Firebase Console (Authentication → Sign-in method → Google).'
+                );
+            } else if (code === 'auth/popup-blocked') {
                 setAuthError(
                     language === 'ar'
                         ? 'تم حظر نافذة تسجيل الدخول. يرجى السماح بالنوافذ المنبثقة ثم المحاولة مجدداً.'
                         : 'Sign-in popup was blocked. Please allow popups for this site and try again.'
                 );
-            } else {
+            } else if (code === 'auth/network-request-failed') {
                 setAuthError(
                     language === 'ar'
-                        ? 'تعذر تسجيل الدخول عبر جوجل حالياً. حاول مرة أخرى.'
-                        : 'Could not sign in with Google right now. Please try again.'
+                        ? 'تعذر الاتصال بخدمة تسجيل الدخول. تحقق من اتصالك بالإنترنت وحاول مجدداً.'
+                        : 'Network error while signing in. Please check your connection and try again.'
+                );
+            } else {
+                const suffix = code ? ` (${code})` : '';
+                setAuthError(
+                    language === 'ar'
+                        ? `تعذر تسجيل الدخول عبر جوجل حالياً${suffix}. حاول مرة أخرى.`
+                        : `Could not sign in with Google right now${suffix}. Please try again.`
                 );
             }
             return false;

@@ -251,7 +251,7 @@ const en = {
         guideExtra1Title: "Quick vs. Detailed Mode (Stone Deduction)",
         guideExtra1Desc: "Buying jewelry with stones or pearls? Switch to Detailed mode to subtract stone weight so making charges and gold value are calculated on pure net gold only.",
         guideExtra2Title: "Live Spot Rate & Offline Backup",
-        guideExtra2Desc: "Automatically pulls live international gold rates converted to BHD, SAR, AED, QAR, or USD, and caches the last rate so it still works inside shops with weak signal.",
+        guideExtra2Desc: "Automatically pulls live international gold rates converted to BHD, SAR, AED, QAR, KWD, OMR, or USD, and caches the last rate so it still works inside shops with weak signal.",
         guideExtra3Title: "Piece Photos, Cloud Sync & WhatsApp Cards",
         guideExtra3Desc: "Attach a photo of each gold piece, sign in free with Google to sync across devices, or download a formatted WhatsApp image card in one tap.",
         guideExtra4Title: "Full Arabic / English & Light / Dark Themes",

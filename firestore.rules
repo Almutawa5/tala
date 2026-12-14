@@ -81,7 +81,7 @@ service cloud.firestore {
         data.language in ['en', 'ar'] &&
         data.currency is string &&
         data.currency.size() <= 8 &&
-        data.currency in ['BHD', 'SAR', 'AED', 'QAR', 'USD'] &&
+        data.currency in ['BHD', 'SAR', 'AED', 'QAR', 'KWD', 'OMR', 'USD'] &&
         data.karat is string &&
         data.karat.size() <= 4 &&
         data.karat in ['18', '21', '22', '24'] &&
@@ -156,7 +156,7 @@ service cloud.firestore {
         prefs.keys().hasOnly(['currency', 'karat', 'vatPercentage', 'theme', 'darkMode', 'language', 'calcMode']) &&
         prefs.currency is string &&
         prefs.currency.size() <= 8 &&
-        prefs.currency in ['BHD', 'SAR', 'AED', 'QAR', 'USD'] &&
+        prefs.currency in ['BHD', 'SAR', 'AED', 'QAR', 'KWD', 'OMR', 'USD'] &&
         prefs.karat is string &&
         prefs.karat.size() <= 4 &&
         prefs.karat in ['18', '21', '22', '24'] &&
@@ -237,7 +237,7 @@ service cloud.firestore {
         data.type in ['breakdown', 'estimator', 'budget'] &&
         data.currency is string &&
         data.currency.size() <= 8 &&
-        data.currency in ['BHD', 'SAR', 'AED', 'QAR', 'USD'] &&
+        data.currency in ['BHD', 'SAR', 'AED', 'QAR', 'KWD', 'OMR', 'USD'] &&
         (!('name' in data) || (data.name is string && data.name.size() <= 120)) &&
         (!('photo' in data) || (data.photo is string && data.photo.size() <= 220000)) &&
         isValidCalcInputs(data.inputs) &&

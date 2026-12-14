@@ -25,7 +25,7 @@ export interface AnalyticsEventInput {
 
 const SESSION_KEY = 'gc_session_id_v1';
 const VISITOR_LOGGED_KEY = 'gc_visitor_logged_v1';
-const ALLOWED_CURRENCIES = new Set(['BHD', 'SAR', 'AED', 'QAR', 'USD']);
+const ALLOWED_CURRENCIES = new Set(['BHD', 'SAR', 'AED', 'QAR', 'KWD', 'OMR', 'USD']);
 const ALLOWED_KARATS = new Set(['18', '21', '22', '24']);
 const ALLOWED_EVENTS = new Set<AnalyticsEventName>([
     'tab_view',

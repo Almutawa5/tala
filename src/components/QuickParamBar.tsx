@@ -15,7 +15,7 @@ interface QuickParamBarProps {
 }
 
 const KARATS = ['18', '21', '22', '24'];
-const CURRENCIES = ['BHD', 'SAR', 'AED', 'QAR', 'USD'];
+const CURRENCIES = ['BHD', 'SAR', 'AED', 'QAR', 'KWD', 'OMR', 'USD'];
 const VAT_PRESETS = [0, 5, 10, 15];
 
 const QuickParamBar: React.FC<QuickParamBarProps> = ({

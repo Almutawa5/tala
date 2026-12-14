@@ -16,7 +16,7 @@ import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 
 const MAX_HISTORY = 50;
 const LOCAL_STORAGE_KEY = 'goldCalc_history';
-const ALLOWED_CURRENCIES = new Set(['BHD', 'SAR', 'AED', 'QAR', 'USD']);
+const ALLOWED_CURRENCIES = new Set(['BHD', 'SAR', 'AED', 'QAR', 'KWD', 'OMR', 'USD']);
 const ALLOWED_TYPES = new Set(['breakdown', 'estimator', 'budget']);
 const ALLOWED_INPUT_KEYS = ['goldPrice', 'weight', 'itemPrice', 'makingPerGram', 'sellerPrice', 'stoneWeight', 'budget'] as const;
 const ALLOWED_RESULT_KEYS = ['vatAmount', 'priceNoVat', 'rawGoldCost', 'totalMaking', 'makingPerGram', 'totalPrice', 'maxWeight', 'costPerGramInclVat'] as const;
