@@ -39,6 +39,7 @@ export interface ShareCardData {
     costPerGramInclVat?: number;
     dealLabel?: string;
     dealColor?: string;
+    photo?: string;
 }
 
 const fmt = (n: number) => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -334,6 +335,10 @@ async function buildShareCard(data: ShareCardData, language: Language): Promise<
                     </div>
                     ${dealBadge}
                 </div>
+                ${data.photo ? `
+                <div style="margin-top:12px;background:${canvasBg};border:1px solid rgba(229,169,59,0.28);border-radius:14px;padding:8px;text-align:center;">
+                    <img src="${data.photo}" alt="Gold Piece" style="display:block;max-width:100%;max-height:180px;width:auto;height:auto;margin:0 auto;border-radius:10px;" />
+                </div>` : ''}
             </div>
 
             <div style="height:1px;background:${divider};margin:0 22px;"></div>
@@ -359,6 +364,16 @@ async function buildShareCard(data: ShareCardData, language: Language): Promise<
     document.body.appendChild(container);
 
     const cardEl = container.firstElementChild as HTMLElement;
+    const imgs = Array.from(cardEl.querySelectorAll('img'));
+    await Promise.all(imgs.map((img) => (
+        img.complete
+            ? Promise.resolve()
+            : new Promise<void>((resolve) => {
+                img.onload = () => resolve();
+                img.onerror = () => resolve();
+            })
+    )));
+
     const canvas = await html2canvas(cardEl, {
         backgroundColor: canvasBg,
         scale: 2.5,
@@ -373,6 +388,7 @@ async function buildShareCard(data: ShareCardData, language: Language): Promise<
 const ShareButton: React.FC<ShareButtonProps> = ({ elementId, language, calculationType, shareData }) => {
     const [isSharing, setIsSharing] = useState(false);
     const [copied, setCopied] = useState(false);
+    const [sharedDone, setSharedDone] = useState(false);
     const isAr = language === 'ar';
 
     const handleCopyText = async () => {
@@ -437,13 +453,17 @@ const ShareButton: React.FC<ShareButtonProps> = ({ elementId, language, calculat
         }
     };
 
-    const fallbackDownload = (canvas: HTMLCanvasElement) => {
+    const fallbackDownload = async (canvas: HTMLCanvasElement) => {
         const link = document.createElement('a');
         link.download = 'gold-calculator.png';
         link.href = canvas.toDataURL();
         link.click();
-        const text = isAr ? 'شاهد حساب سعر الذهب!' : 'Check out my gold price calculation!';
-        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+        if (shareData) {
+            const summary = buildWhatsAppSummary(shareData, language);
+            await copyTextToClipboard(summary);
+        }
+        setSharedDone(true);
+        setTimeout(() => setSharedDone(false), 2500);
     };
 
     return (
@@ -474,14 +494,20 @@ const ShareButton: React.FC<ShareButtonProps> = ({ elementId, language, calculat
                 onClick={handleShare}
                 disabled={isSharing || !shareData}
                 className="flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-2.5 sm:px-3.5 rounded-xl text-xs font-semibold transition-all active:scale-95 disabled:opacity-40 whitespace-nowrap"
-                style={{ background: 'rgba(45, 212, 191, 0.14)', color: '#2DD4BF', border: '1px solid rgba(45, 212, 191, 0.3)' }}
-                title={isAr ? 'مشاركة صورة عبر واتساب' : 'Share image via WhatsApp'}
+                style={{
+                    background: sharedDone ? 'rgba(52, 211, 153, 0.16)' : 'rgba(45, 212, 191, 0.14)',
+                    color: sharedDone ? '#34D399' : '#2DD4BF',
+                    border: sharedDone ? '1px solid rgba(52, 211, 153, 0.35)' : '1px solid rgba(45, 212, 191, 0.3)'
+                }}
+                title={isAr ? 'حفظ صورة ومشاركة عبر واتساب' : 'Download card & copy summary'}
             >
-                <Share2 size={14} />
+                {sharedDone ? <Check size={14} /> : <Share2 size={14} />}
                 <span>
                     {isSharing
                         ? (isAr ? 'جاري...' : 'Preparing...')
-                        : (isAr ? 'مشاركة' : 'Share')
+                        : sharedDone
+                            ? (isAr ? 'تم التنزيل ✓' : 'Saved ✓')
+                            : (isAr ? 'مشاركة' : 'Share')
                     }
                 </span>
             </button>

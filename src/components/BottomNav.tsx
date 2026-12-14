@@ -1,5 +1,5 @@
 import React from 'react';
-import { PieChart, Calculator, Wallet, Clock } from 'lucide-react';
+import { PieChart, Calculator, Wallet, Clock, TrendingUp } from 'lucide-react';
 import { translations, Language } from '../utils/translations';
 
 interface BottomNavProps {
@@ -23,19 +23,21 @@ const BottomNav: React.FC<BottomNavProps> = ({
         { id: 'breakdown', label: t.tabBreakdown, icon: PieChart },
         { id: 'estimator', label: t.tabEstimator, icon: Calculator },
         { id: 'budget', label: t.tabBudget, icon: Wallet },
+        { id: 'impact', label: t.tabImpact, icon: TrendingUp },
     ];
 
     return (
         <nav
+            id="mobile-bottom-nav"
             aria-label="Mobile Navigation"
-            className="sm:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-xl border-t transition-colors duration-200 pb-[max(0.25rem,env(safe-area-inset-bottom,0.25rem))]"
+            className="md:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-xl border-t transition-colors duration-200 pb-[max(0.25rem,env(safe-area-inset-bottom,0.25rem))]"
             style={{
                 background: 'var(--bg-card)',
                 borderColor: 'var(--border)',
                 boxShadow: '0 -8px 28px rgba(0, 0, 0, 0.08)'
             }}
         >
-            <div className="grid grid-cols-4 items-center h-14 px-2 gap-1">
+            <div className="grid grid-cols-5 items-center h-14 px-1.5 gap-0.5">
                 {tabs.map((tab) => {
                     const Icon = tab.icon;
                     const isActive = activeTab === tab.id;

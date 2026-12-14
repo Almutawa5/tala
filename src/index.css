@@ -5,7 +5,7 @@
 :root {
   --font-main: 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', sans-serif;
   --font-arabic: 'IBM Plex Sans Arabic', 'Plus Jakarta Sans', sans-serif;
-  --font-mono: 'IBM Plex Mono', 'Plus Jakarta Sans', monospace;
+  --font-mono: 'IBM Plex Mono', 'IBM Plex Sans Arabic', 'Plus Jakarta Sans', sans-serif;
 
   /* Light Mode — Warm Alabaster & Satin Bullion Gold */
   --primary: #C68A1E;

@@ -230,3 +230,150 @@ export const getDealRating = (
         };
     }
 };
+
+export interface PriceImpactResult {
+    baseGoldPrice: number;
+    newGoldPrice: number;
+    goldDeltaPerGram: number;
+    goldChangePct: number;
+    baseTotalPrice: number;
+    newTotalPrice: number;
+    totalPriceDelta: number;
+    totalPriceChangePct: number;
+    baseRawGold: number;
+    newRawGold: number;
+    rawGoldDelta: number;
+    baseVat: number;
+    newVat: number;
+    vatDelta: number;
+    totalMaking: number;
+    effectivePassThroughRatio: number;
+    baseMaxWeight: number;
+    newMaxWeight: number;
+    weightDelta: number;
+    weightChangePct: number;
+    referencePurchasePrice: number;
+    breakEvenGoldPrice: number;
+    breakEvenRisePct: number;
+    resaleNetGain: number;
+    resaleNetGainPct: number;
+}
+
+export const calculatePriceImpact = (
+    baseGoldPrice: number,
+    newGoldPrice: number,
+    weight: number,
+    makingPerGram: number,
+    vatPercentage: number,
+    budget: number = 0,
+    purchasePrice: number = 0
+): PriceImpactResult => {
+    const safeBase = Math.max(0, baseGoldPrice);
+    const safeNew = Math.max(0, newGoldPrice);
+    const safeWeight = Math.max(0, weight);
+    const safeMaking = Math.max(0, makingPerGram);
+    const safeVat = Math.max(0, vatPercentage);
+
+    const goldDeltaPerGram = safeNew - safeBase;
+    const goldChangePct = safeBase > 0 ? (goldDeltaPerGram / safeBase) * 100 : 0;
+
+    const baseEst = calculateEstimator(safeBase, safeWeight, safeMaking, safeVat);
+    const newEst = calculateEstimator(safeNew, safeWeight, safeMaking, safeVat);
+
+    const totalPriceDelta = newEst.totalPrice - baseEst.totalPrice;
+    const totalPriceChangePct = baseEst.totalPrice > 0 ? (totalPriceDelta / baseEst.totalPrice) * 100 : 0;
+    const rawGoldDelta = newEst.rawGoldCost - baseEst.rawGoldCost;
+    const vatDelta = newEst.vatAmount - baseEst.vatAmount;
+
+    const effectivePassThroughRatio = Math.abs(goldChangePct) > 0.001
+        ? totalPriceChangePct / goldChangePct
+        : (safeBase > 0 && (safeBase + safeMaking) > 0 ? safeBase / (safeBase + safeMaking) : 1);
+
+    const baseBudget = calculateBudget(safeBase, budget, safeMaking, safeVat);
+    const newBudget = calculateBudget(safeNew, budget, safeMaking, safeVat);
+    const weightDelta = newBudget.maxWeight - baseBudget.maxWeight;
+    const weightChangePct = baseBudget.maxWeight > 0 ? (weightDelta / baseBudget.maxWeight) * 100 : 0;
+
+    const referencePurchasePrice = purchasePrice > 0 ? purchasePrice : baseEst.totalPrice;
+    const breakEvenGoldPrice = safeWeight > 0 && referencePurchasePrice > 0
+        ? referencePurchasePrice / safeWeight
+        : 0;
+    const breakEvenRisePct = safeBase > 0 && breakEvenGoldPrice > 0
+        ? ((breakEvenGoldPrice - safeBase) / safeBase) * 100
+        : 0;
+
+    const resaleNetGain = newEst.rawGoldCost - referencePurchasePrice;
+    const resaleNetGainPct = referencePurchasePrice > 0
+        ? (resaleNetGain / referencePurchasePrice) * 100
+        : 0;
+
+    return {
+        baseGoldPrice: safeBase,
+        newGoldPrice: safeNew,
+        goldDeltaPerGram,
+        goldChangePct,
+        baseTotalPrice: baseEst.totalPrice,
+        newTotalPrice: newEst.totalPrice,
+        totalPriceDelta,
+        totalPriceChangePct,
+        baseRawGold: baseEst.rawGoldCost,
+        newRawGold: newEst.rawGoldCost,
+        rawGoldDelta,
+        baseVat: baseEst.vatAmount,
+        newVat: newEst.vatAmount,
+        vatDelta,
+        totalMaking: baseEst.totalMaking,
+        effectivePassThroughRatio,
+        baseMaxWeight: baseBudget.maxWeight,
+        newMaxWeight: newBudget.maxWeight,
+        weightDelta,
+        weightChangePct,
+        referencePurchasePrice,
+        breakEvenGoldPrice,
+        breakEvenRisePct,
+        resaleNetGain,
+        resaleNetGainPct,
+    };
+};
+
+export interface SensitivityPoint {
+    pctChange: number;
+    label: string;
+    goldPrice: number;
+    totalPrice: number;
+    totalPriceDelta: number;
+    rawGoldValue: number;
+    maxWeight: number;
+    resaleNetGain: number;
+}
+
+export const buildSensitivityCurve = (
+    baseGoldPrice: number,
+    weight: number,
+    makingPerGram: number,
+    vatPercentage: number,
+    budget: number = 0,
+    purchasePrice: number = 0,
+    percentages: number[] = [-25, -20, -15, -10, -5, 0, 5, 10, 15, 20, 25]
+): SensitivityPoint[] => {
+    const baseEst = calculateEstimator(baseGoldPrice, weight, makingPerGram, vatPercentage);
+    const refPurchase = purchasePrice > 0 ? purchasePrice : baseEst.totalPrice;
+
+    return percentages.map((pctChange) => {
+        const simulatedGoldPrice = Math.max(0, baseGoldPrice * (1 + pctChange / 100));
+        const est = calculateEstimator(simulatedGoldPrice, weight, makingPerGram, vatPercentage);
+        const bud = calculateBudget(simulatedGoldPrice, budget, makingPerGram, vatPercentage);
+
+        return {
+            pctChange,
+            label: `${pctChange > 0 ? '+' : ''}${pctChange}%`,
+            goldPrice: simulatedGoldPrice,
+            totalPrice: est.totalPrice,
+            totalPriceDelta: est.totalPrice - baseEst.totalPrice,
+            rawGoldValue: est.rawGoldCost,
+            maxWeight: bud.maxWeight,
+            resaleNetGain: est.rawGoldCost - refPurchase,
+        };
+    });
+};
+

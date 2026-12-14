@@ -1,0 +1,261 @@
+{
+  "entities": {
+    "Visitor": {
+      "title": "Visitor",
+      "description": "Anonymized visitor session telemetry recorded when a user opens the calculator.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "description": "Client-generated anonymous session identifier",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "deviceType": {
+          "type": "string",
+          "enum": ["mobile", "tablet", "desktop"],
+          "maxLength": 16
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "ar"],
+          "maxLength": 8
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["BHD", "SAR", "AED", "QAR", "USD"],
+          "maxLength": 8
+        },
+        "karat": {
+          "type": "string",
+          "enum": ["18", "21", "22", "24"],
+          "maxLength": 4
+        },
+        "screenResolution": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[0-9]{1,5}x[0-9]{1,5}$"
+        },
+        "referrer": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "userAgent": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sessionId",
+        "deviceType",
+        "language",
+        "currency",
+        "karat",
+        "screenResolution",
+        "referrer",
+        "path",
+        "userAgent",
+        "createdAt"
+      ]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Anonymized user interaction event (tab views, saves, shares, tours, sync).",
+      "type": "object",
+      "properties": {
+        "eventName": {
+          "type": "string",
+          "enum": [
+            "tab_view",
+            "save_clicked",
+            "share_clicked",
+            "copy_summary_clicked",
+            "tour_started",
+            "live_sync_clicked",
+            "settings_changed"
+          ],
+          "maxLength": 40
+        },
+        "sessionId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "tab": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "calcType": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 8
+        },
+        "karat": {
+          "type": "string",
+          "maxLength": 4
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 8
+        },
+        "tourId": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "shareChannel": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["eventName", "sessionId", "language", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized admin account permitted to inspect analytics data.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120
+        },
+        "addedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "addedBy", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and optional synced preferences stored privately per user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "preferences": {
+          "type": "object",
+          "description": "Synced calculator preferences (currency, karat, vatPercentage, theme, darkMode, language, calcMode)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "photoURL", "createdAt", "updatedAt"]
+    },
+    "SavedCalculation": {
+      "title": "SavedCalculation",
+      "description": "User-owned saved gold calculation record with optional compressed piece photo.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "number"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "type": {
+          "type": "string",
+          "enum": ["breakdown", "estimator", "budget"],
+          "maxLength": 16
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["BHD", "SAR", "AED", "QAR", "USD"],
+          "maxLength": 8
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "photo": {
+          "type": "string",
+          "maxLength": 220000
+        },
+        "inputs": {
+          "type": "object"
+        },
+        "results": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "timestamp", "type", "currency", "inputs", "results", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/visitors/{visitorId}": {
+      "schema": { "$ref": "#/entities/Visitor" },
+      "description": "Write-once anonymized session telemetry; readable and deletable only by verified admins."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/AnalyticsEvent" },
+      "description": "Write-once anonymized feature usage events; readable and deletable only by verified admins."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin directory restricted to verified admin access."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and preferences accessible only by the authenticated owner."
+    },
+    "/users/{userId}/calculations/{calculationId}": {
+      "schema": { "$ref": "#/entities/SavedCalculation" },
+      "description": "Saved gold piece calculations and photos owned strictly by the authenticated user."
+    }
+  }
+}

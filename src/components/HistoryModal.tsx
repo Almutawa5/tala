@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
-import { X, Trash2, RotateCcw, Clock, Edit2, Check } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Trash2, RotateCcw, Clock, Edit2, Check, Download, CheckCircle2, Loader2 } from 'lucide-react';
+import type { User } from 'firebase/auth';
 import { translations, Language } from '../utils/translations';
 import { formatCurrency } from '../utils/calculations';
 import { HistoryItem } from '../hooks/useHistory';
 import BottomSheet from './BottomSheet';
+import { GoogleMark } from './AccountModal';
 
 interface HistoryModalProps {
     isOpen: boolean;
@@ -14,13 +16,41 @@ interface HistoryModalProps {
     onRestore: (item: HistoryItem) => void;
     onRename: (id: number, name: string) => void;
     language: Language;
+    user?: User | null;
+    authBusy?: boolean;
+    isCloudSynced?: boolean;
+    onSignIn?: () => void;
 }
 
-const HistoryModal: React.FC<HistoryModalProps> = ({ isOpen, onClose, history, onDelete, onClear, onRestore, onRename, language }) => {
+const HistoryModal: React.FC<HistoryModalProps> = ({
+    isOpen,
+    onClose,
+    history,
+    onDelete,
+    onClear,
+    onRestore,
+    onRename,
+    language,
+    user = null,
+    authBusy = false,
+    isCloudSynced = false,
+    onSignIn,
+}) => {
     const [editingId, setEditingId] = useState<number | null>(null);
     const [editName, setEditName] = useState('');
+    const [confirmingClear, setConfirmingClear] = useState(false);
+    const [previewItem, setPreviewItem] = useState<HistoryItem | null>(null);
+
+    useEffect(() => {
+        if (!isOpen) {
+            setConfirmingClear(false);
+            setEditingId(null);
+            setPreviewItem(null);
+        }
+    }, [isOpen]);
 
     const t = translations[language];
+    const isAr = language === 'ar';
 
     const formatDate = (isoString: string) => {
         const date = new Date(isoString);
@@ -63,6 +93,49 @@ const HistoryModal: React.FC<HistoryModalProps> = ({ isOpen, onClose, history, o
             </div>
 
             <div className="flex-grow overflow-y-auto space-y-3 p-5 sm:p-6 custom-scrollbar">
+                {user ? (
+                    <div
+                        className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-xs"
+                        style={{ background: 'var(--bg-muted)', borderColor: 'var(--border)' }}
+                    >
+                        <span className="truncate font-semibold" style={{ color: 'var(--text-primary)' }}>
+                            {user.displayName || user.email}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 shrink-0 font-semibold text-emerald-500">
+                            {isCloudSynced ? (
+                                <>
+                                    <CheckCircle2 size={13} />
+                                    <span>{t.accountSyncedLabel}</span>
+                                </>
+                            ) : (
+                                <>
+                                    <Loader2 size={13} className="animate-spin" />
+                                    <span>{t.accountSyncingText}</span>
+                                </>
+                            )}
+                        </span>
+                    </div>
+                ) : onSignIn ? (
+                    <div
+                        className="p-3.5 rounded-2xl border flex items-center justify-between gap-3"
+                        style={{ background: 'var(--bg-input)', borderColor: 'var(--border)' }}
+                    >
+                        <p className="text-xs leading-snug" style={{ color: 'var(--text-secondary)' }}>
+                            {t.historySyncPrompt}
+                        </p>
+                        <button
+                            type="button"
+                            disabled={authBusy}
+                            onClick={onSignIn}
+                            className="shrink-0 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border shadow-sm transition-all active:scale-95 disabled:opacity-60"
+                            style={{ background: '#ffffff', color: '#1f1f1f', borderColor: 'var(--border)' }}
+                        >
+                            {authBusy ? <Loader2 size={14} className="animate-spin text-amber-600" /> : <GoogleMark size={14} />}
+                            <span>{t.signInBtn}</span>
+                        </button>
+                    </div>
+                ) : null}
+
                 {history.length === 0 ? (
                     <div className="text-center py-10" style={{ color: 'var(--text-secondary)' }}>
                         <Clock size={44} className="mx-auto mb-3 opacity-20" />
@@ -174,7 +247,23 @@ const HistoryModal: React.FC<HistoryModalProps> = ({ isOpen, onClose, history, o
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-2 text-sm pt-2 border-t" style={{ borderColor: 'var(--border)' }}>
+                            <div className="flex items-start gap-3">
+                                {item.photo && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setPreviewItem(item)}
+                                        className="shrink-0 rounded-xl overflow-hidden border transition-transform hover:scale-105 active:scale-95"
+                                        style={{ borderColor: 'var(--border)' }}
+                                        title={t.piecePhotoLabel}
+                                    >
+                                        <img
+                                            src={item.photo}
+                                            alt={item.name || t.piecePhotoLabel}
+                                            className="w-12 h-12 object-cover"
+                                        />
+                                    </button>
+                                )}
+                                <div className="grid grid-cols-2 gap-2 text-sm pt-2 border-t flex-1 min-w-0" style={{ borderColor: 'var(--border)' }}>
                                 <div>
                                     <span className="text-xs block" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>{t.goldPrice}</span>
                                     <span className="font-numbers font-medium" style={{ color: 'var(--text-primary)' }}>{formatCurrency(item.inputs.goldPrice)}</span>
@@ -184,23 +273,42 @@ const HistoryModal: React.FC<HistoryModalProps> = ({ isOpen, onClose, history, o
                                     <span className="font-numbers font-medium" style={{ color: 'var(--text-primary)' }}>{item.inputs.weight}g</span>
                                 </div>
                                 {item.type === 'breakdown' && (
-                                    <div className="col-span-2">
-                                        <span className="text-xs block" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>{t.itemPrice}</span>
-                                        <span className="font-numbers font-bold" style={{ color: 'var(--text-primary)' }}>{formatCurrency(item.inputs.itemPrice || 0)} {item.currency}</span>
-                                    </div>
+                                    <>
+                                        <div>
+                                            <span className="text-xs block" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>{t.itemPrice}</span>
+                                            <span className="font-numbers font-bold" style={{ color: 'var(--text-primary)' }}>{formatCurrency(item.inputs.itemPrice || 0)} {item.currency}</span>
+                                        </div>
+                                        <div>
+                                            <span className="text-xs block" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>{isAr ? 'المصنعية / جم' : 'Making / g'}</span>
+                                            <span className="font-numbers font-bold" style={{ color: 'var(--craft-accent)' }}>{formatCurrency(item.results.makingPerGram || 0)} {item.currency}</span>
+                                        </div>
+                                    </>
                                 )}
                                 {item.type === 'estimator' && (
-                                    <div className="col-span-2 font-bold">
-                                        <span className="text-xs block font-normal" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>{t.totalPrice}</span>
-                                        <span className="font-numbers" style={{ color: 'var(--primary)' }}>{formatCurrency(item.results.totalPrice || 0)} {item.currency}</span>
-                                    </div>
+                                    <>
+                                        <div className="font-bold">
+                                            <span className="text-xs block font-normal" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>{t.totalPrice}</span>
+                                            <span className="font-numbers" style={{ color: 'var(--primary)' }}>{formatCurrency(item.results.totalPrice || 0)} {item.currency}</span>
+                                        </div>
+                                        <div>
+                                            <span className="text-xs block" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>{isAr ? 'المصنعية / جم' : 'Making / g'}</span>
+                                            <span className="font-numbers font-bold" style={{ color: 'var(--craft-accent)' }}>{formatCurrency(item.inputs.makingPerGram || 0)} {item.currency}</span>
+                                        </div>
+                                    </>
                                 )}
                                 {item.type === 'budget' && (
-                                    <div className="col-span-2 font-bold">
-                                        <span className="text-xs block font-normal" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>{t.availableBudget}</span>
-                                        <span className="font-numbers" style={{ color: 'var(--primary)' }}>{formatCurrency(item.inputs.budget || 0)} {item.currency}</span>
-                                    </div>
+                                    <>
+                                        <div className="font-bold">
+                                            <span className="text-xs block font-normal" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>{t.availableBudget}</span>
+                                            <span className="font-numbers" style={{ color: 'var(--primary)' }}>{formatCurrency(item.inputs.budget || 0)} {item.currency}</span>
+                                        </div>
+                                        <div>
+                                            <span className="text-xs block" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>{isAr ? 'المصنعية / جم' : 'Making / g'}</span>
+                                            <span className="font-numbers font-bold" style={{ color: 'var(--craft-accent)' }}>{formatCurrency(item.inputs.makingPerGram || 0)} {item.currency}</span>
+                                        </div>
+                                    </>
                                 )}
+                                </div>
                             </div>
                         </div>
                     ))
@@ -209,14 +317,84 @@ const HistoryModal: React.FC<HistoryModalProps> = ({ isOpen, onClose, history, o
 
             {history.length > 0 && (
                 <div className="p-5 sm:p-6 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom,1.25rem))] border-t flex-shrink-0" style={{ borderColor: 'var(--border)' }}>
-                    <button
-                        type="button"
-                        onClick={onClear}
-                        className="w-full min-h-[46px] py-2.5 text-sm font-semibold text-red-500 hover:bg-red-500/10 rounded-xl transition-colors flex items-center justify-center gap-2 border border-red-500/20"
+                    {confirmingClear ? (
+                        <div className="flex gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setConfirmingClear(false)}
+                                className="flex-1 min-h-[46px] py-2.5 text-sm font-semibold rounded-xl transition-colors border"
+                                style={{
+                                    background: 'var(--bg-muted)',
+                                    color: 'var(--text-secondary)',
+                                    borderColor: 'var(--border)'
+                                }}
+                            >
+                                {t.cancelBtn}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    onClear();
+                                    setConfirmingClear(false);
+                                }}
+                                className="flex-1 min-h-[46px] py-2.5 text-sm font-bold text-white bg-red-500 hover:bg-red-600 rounded-xl transition-colors flex items-center justify-center gap-1.5"
+                            >
+                                <Trash2 size={15} />
+                                <span>{isAr ? 'تأكيد المسح' : 'Confirm Clear'}</span>
+                            </button>
+                        </div>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={() => setConfirmingClear(true)}
+                            className="w-full min-h-[46px] py-2.5 text-sm font-semibold text-red-500 hover:bg-red-500/10 rounded-xl transition-colors flex items-center justify-center gap-2 border border-red-500/20"
+                        >
+                            <Trash2 size={16} />
+                            {t.clearHistory}
+                        </button>
+                    )}
+                </div>
+            )}
+
+            {previewItem?.photo && (
+                <div
+                    className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+                    onClick={() => setPreviewItem(null)}
+                >
+                    <div
+                        className="max-w-sm w-full rounded-2xl p-4 space-y-3 border"
+                        style={{ background: 'var(--bg-card)', borderColor: 'var(--border)' }}
+                        onClick={(e) => e.stopPropagation()}
                     >
-                        <Trash2 size={16} />
-                        {t.clearHistory}
-                    </button>
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-bold truncate" style={{ color: 'var(--text-primary)' }}>
+                                {previewItem.name || t.piecePhotoLabel}
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => setPreviewItem(null)}
+                                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl"
+                                style={{ background: 'var(--bg-muted)', color: 'var(--text-secondary)' }}
+                                aria-label="Close preview"
+                            >
+                                <X size={16} />
+                            </button>
+                        </div>
+                        <img
+                            src={previewItem.photo}
+                            alt={previewItem.name || t.piecePhotoLabel}
+                            className="w-full max-h-[60vh] object-contain rounded-xl bg-black/20"
+                        />
+                        <a
+                            href={previewItem.photo}
+                            download={`${(previewItem.name || 'gold-piece').replace(/[^a-zA-Z0-9\u0600-\u06FF_-]+/g, '-')}.jpg`}
+                            className="w-full min-h-[44px] rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all active:scale-95"
+                            style={{ background: 'var(--primary-vivid)', color: 'var(--primary-ink)' }}
+                        >
+                            <Download size={15} />
+                            <span>{t.downloadPhotoBtn}</span>
+                        </a>
+                    </div>
                 </div>
             )}
         </BottomSheet>

@@ -5,25 +5,57 @@ import QuickParamBar from './components/QuickParamBar';
 import BreakdownView from './components/BreakdownView';
 import EstimatorView from './components/EstimatorView';
 import BudgetView from './components/BudgetView';
+import PriceImpactView from './components/PriceImpactView';
+import GuideView from './components/GuideView';
+import GuidedTour, { TourId } from './components/GuidedTour';
 import SettingsModal from './components/SettingsModal';
 import HelpModal from './components/HelpModal';
 import HistoryModal from './components/HistoryModal';
 import SaveModal from './components/SaveModal';
+import AccountModal from './components/AccountModal';
 import BottomNav from './components/BottomNav';
 import OfflineIndicator from './components/OfflineIndicator';
-import { useSettings } from './hooks/useSettings';
+import { useSettings, type Settings } from './hooks/useSettings';
 import { useGoldPrice } from './hooks/useGoldPrice';
 import { useHistory, HistoryInput, HistoryResult, HistoryItem } from './hooks/useHistory';
-import { recordVisitor } from './utils/analytics';
+import { useAuth } from './hooks/useAuth';
+import { recordVisitor, trackEvent } from './utils/analytics';
 import { triggerSaveAnimation } from './utils/animations';
 
 function App() {
   const { settings, updateSettings } = useSettings();
+  const {
+    user,
+    authReady,
+    profileReady,
+    authBusy,
+    authError,
+    remotePreferences,
+    clearAuthError,
+    signInWithGoogle,
+    signOutUser,
+    saveRemotePreferences,
+  } = useAuth();
   const { price, loading, lastUpdated, isCached, refresh } = useGoldPrice(settings.currency, settings.karat);
-  const { history, saveCalculation, deleteCalculation, clearHistory, renameCalculation } = useHistory();
+  const {
+    history,
+    isCloudSynced,
+    saveCalculation,
+    deleteCalculation,
+    clearHistory,
+    renameCalculation,
+  } = useHistory({
+    userId: user?.uid ?? null,
+    authReady,
+    profileReady,
+  });
 
   useEffect(() => {
-    recordVisitor();
+    void recordVisitor({
+      language: settings.language,
+      currency: settings.currency,
+      karat: settings.karat,
+    });
   }, []);
 
   const [activeTab, setActiveTab] = useState('breakdown');
@@ -31,6 +63,56 @@ function App() {
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
+  const [isAccountOpen, setIsAccountOpen] = useState(false);
+  const [isTourOpen, setIsTourOpen] = useState(false);
+  const [tourId, setTourId] = useState<TourId>('overview');
+
+  const appliedPrefsUidRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      appliedPrefsUidRef.current = null;
+      return;
+    }
+    if (remotePreferences && appliedPrefsUidRef.current !== user.uid) {
+      appliedPrefsUidRef.current = user.uid;
+      updateSettings(remotePreferences);
+    }
+  }, [user?.uid, remotePreferences, updateSettings]);
+
+  const handleUpdateSettings = useCallback((newSettings: Partial<Settings>) => {
+    updateSettings(newSettings);
+    if (user && profileReady) {
+      void saveRemotePreferences({ ...settings, ...newSettings });
+    }
+  }, [updateSettings, user, profileReady, saveRemotePreferences, settings]);
+
+  const handleGoogleSignIn = useCallback(async () => {
+    const ok = await signInWithGoogle(settings.language);
+    if (!ok) {
+      setIsAccountOpen(true);
+    }
+  }, [signInWithGoogle, settings.language]);
+
+  const handleTabChange = useCallback((nextTab: string) => {
+    setActiveTab(nextTab);
+    void trackEvent('tab_view', {
+      tab: nextTab,
+      currency: settings.currency,
+      karat: settings.karat,
+      language: settings.language,
+    });
+  }, [settings.currency, settings.karat, settings.language]);
+
+  const handleStartTour = useCallback((id: TourId = 'overview') => {
+    setTourId(id);
+    setIsTourOpen(true);
+    void trackEvent('tour_started', {
+      tourId: id,
+      tab: activeTab,
+      language: settings.language,
+    });
+  }, [activeTab, settings.language]);
 
   interface PendingSave {
     type: 'breakdown' | 'estimator' | 'budget';
@@ -41,7 +123,15 @@ function App() {
   const [pendingSave, setPendingSave] = useState<PendingSave | null>(null);
   const [restoredData, setRestoredData] = useState<HistoryItem | null>(null);
 
-  const [sharedInputs, setSharedInputs] = useState({ goldPrice: 0, itemPrice: 0, weight: 0, makingPerGram: 0, stoneWeight: 0, budget: 0 });
+  const [sharedInputs, setSharedInputs] = useState<{
+    goldPrice: number;
+    itemPrice: number;
+    weight: number;
+    makingPerGram: number;
+    stoneWeight: number;
+    budget: number;
+    photo?: string;
+  }>({ goldPrice: 0, itemPrice: 0, weight: 0, makingPerGram: 0, stoneWeight: 0, budget: 0, photo: '' });
   const lastAutoLivePriceRef = useRef<number>(0);
 
   // State to trigger price updates in child components
@@ -75,11 +165,16 @@ function App() {
   const handleSyncLivePrice = async () => {
     lastAutoLivePriceRef.current = sharedInputs.goldPrice;
     handleUseLivePrice();
+    void trackEvent('live_sync_clicked', {
+      currency: settings.currency,
+      karat: settings.karat,
+      language: settings.language,
+    });
     await refresh();
   };
 
   const toggleLanguage = () => {
-    updateSettings({ language: settings.language === 'en' ? 'ar' : 'en' });
+    handleUpdateSettings({ language: settings.language === 'en' ? 'ar' : 'en' });
   };
 
   const handleSave = (type: 'breakdown' | 'estimator' | 'budget', inputs: HistoryInput, results: HistoryResult) => {
@@ -87,15 +182,19 @@ function App() {
     setIsSaveModalOpen(true);
   };
 
-  const handleConfirmSave = (name: string) => {
+  const handleConfirmSave = (name: string, photo: string = '') => {
     if (pendingSave) {
       saveCalculation(
         pendingSave.type,
         pendingSave.inputs,
         pendingSave.results,
         settings.currency,
-        name
+        name,
+        photo
       );
+      if (photo !== sharedInputs.photo) {
+        setSharedInputs(prev => ({ ...prev, photo }));
+      }
       setPendingSave(null);
 
       const confirmBtn = document.querySelector('[data-save-confirm]');
@@ -126,18 +225,23 @@ function App() {
         onUseLivePrice={handleUseLivePrice}
         loading={loading}
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={handleTabChange}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenHelp={() => setIsHelpOpen(true)}
         onOpenHistory={() => setIsHistoryOpen(true)}
         onToggleLanguage={toggleLanguage}
-        updateSettings={updateSettings}
+        updateSettings={handleUpdateSettings}
         historyCount={history.length}
+        user={user}
+        onOpenAccount={() => {
+          clearAuthError();
+          setIsAccountOpen(true);
+        }}
       />
 
       <QuickParamBar
         settings={settings}
-        updateSettings={updateSettings}
+        updateSettings={handleUpdateSettings}
         livePrice={price}
         loading={loading}
         lastUpdated={lastUpdated}
@@ -149,7 +253,7 @@ function App() {
         {activeTab === 'breakdown' ? (
           <BreakdownView
             settings={settings}
-            updateSettings={updateSettings}
+            updateSettings={handleUpdateSettings}
             livePrice={price}
             setLivePriceTrigger={setLivePriceTrigger}
             onSave={handleSave}
@@ -157,11 +261,13 @@ function App() {
             onClearRestored={handleClearRestored}
             sharedInputs={sharedInputs}
             setSharedInputs={setSharedInputs}
+            onOpenImpact={() => handleTabChange('impact')}
+            onStartTour={() => handleStartTour('breakdown')}
           />
         ) : activeTab === 'estimator' ? (
           <EstimatorView
             settings={settings}
-            updateSettings={updateSettings}
+            updateSettings={handleUpdateSettings}
             livePrice={price}
             setLivePriceTrigger={setLivePriceTrigger}
             onSave={handleSave}
@@ -169,11 +275,13 @@ function App() {
             onClearRestored={handleClearRestored}
             sharedInputs={sharedInputs}
             setSharedInputs={setSharedInputs}
+            onOpenImpact={() => handleTabChange('impact')}
+            onStartTour={() => handleStartTour('estimator')}
           />
-        ) : (
+        ) : activeTab === 'budget' ? (
           <BudgetView
             settings={settings}
-            updateSettings={updateSettings}
+            updateSettings={handleUpdateSettings}
             livePrice={price}
             setLivePriceTrigger={setLivePriceTrigger}
             onSave={handleSave}
@@ -181,6 +289,22 @@ function App() {
             onClearRestored={handleClearRestored}
             sharedInputs={sharedInputs}
             setSharedInputs={setSharedInputs}
+            onOpenImpact={() => handleTabChange('impact')}
+            onStartTour={() => handleStartTour('budget')}
+          />
+        ) : activeTab === 'impact' ? (
+          <PriceImpactView
+            settings={settings}
+            livePrice={price}
+            sharedInputs={sharedInputs}
+            setSharedInputs={setSharedInputs}
+            onStartTour={() => handleStartTour('impact')}
+          />
+        ) : (
+          <GuideView
+            language={settings.language}
+            onNavigateTab={handleTabChange}
+            onStartTour={handleStartTour}
           />
         )}
       </div>
@@ -189,13 +313,20 @@ function App() {
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
         settings={settings}
-        updateSettings={updateSettings}
+        updateSettings={handleUpdateSettings}
+        user={user}
+        authBusy={authBusy}
+        onSignIn={handleGoogleSignIn}
+        onSignOut={signOutUser}
       />
 
       <HelpModal
         isOpen={isHelpOpen}
         onClose={() => setIsHelpOpen(false)}
         language={settings.language}
+        activeTab={activeTab}
+        onOpenGuide={() => handleTabChange('guide')}
+        onStartTour={handleStartTour}
       />
 
       <HistoryModal
@@ -207,6 +338,10 @@ function App() {
         onRestore={handleRestore}
         onRename={renameCalculation}
         language={settings.language}
+        user={user}
+        authBusy={authBusy}
+        isCloudSynced={isCloudSynced}
+        onSignIn={handleGoogleSignIn}
       />
 
       <SaveModal
@@ -214,17 +349,43 @@ function App() {
         onClose={() => setIsSaveModalOpen(false)}
         onConfirm={handleConfirmSave}
         language={settings.language}
+        initialPhoto={sharedInputs.photo}
+      />
+
+      <AccountModal
+        isOpen={isAccountOpen}
+        onClose={() => setIsAccountOpen(false)}
+        user={user}
+        authBusy={authBusy}
+        authError={authError}
+        onSignIn={handleGoogleSignIn}
+        onSignOut={signOutUser}
+        historyCount={history.length}
+        isCloudSynced={isCloudSynced}
+        language={settings.language}
       />
 
       <BottomNav
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={handleTabChange}
         onOpenHistory={() => setIsHistoryOpen(true)}
         historyCount={history.length}
         language={settings.language}
       />
 
       <OfflineIndicator language={settings.language} />
+
+      <GuidedTour
+        isOpen={isTourOpen}
+        tourId={tourId}
+        onSelectTour={setTourId}
+        onClose={(goToTab) => {
+          setIsTourOpen(false);
+          if (goToTab) handleTabChange(goToTab);
+        }}
+        setActiveTab={setActiveTab}
+        language={settings.language}
+      />
     </Layout>
   );
 }

@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Calculator, Save, X, TrendingDown, Layers, ReceiptText, Gem, RotateCcw, Sparkles, ChevronDown, ChevronUp, Percent } from 'lucide-react';
+import { Calculator, Save, X, TrendingDown, TrendingUp, Layers, ReceiptText, Gem, RotateCcw, Sparkles, ChevronDown, ChevronUp, Percent, Play } from 'lucide-react';
 import { calculateBreakdown, formatCurrency, getDealRating, getMarketBenchmark } from '../utils/calculations';
 import { translations } from '../utils/translations';
 import { trackEvent } from '../utils/analytics';
 import ShareButton from './ShareButton';
+import PiecePhotoInput from './PiecePhotoInput';
 import { Settings } from '../hooks/useSettings';
 import { HistoryItem } from '../hooks/useHistory';
 import ValidationMessages from './ValidationMessages';
@@ -16,6 +17,7 @@ interface SharedInputs {
     makingPerGram: number;
     stoneWeight: number;
     budget: number;
+    photo?: string;
 }
 
 interface BreakdownViewProps {
@@ -28,9 +30,11 @@ interface BreakdownViewProps {
     onClearRestored?: () => void;
     sharedInputs: SharedInputs;
     setSharedInputs: React.Dispatch<React.SetStateAction<SharedInputs>>;
+    onOpenImpact?: () => void;
+    onStartTour?: () => void;
 }
 
-const BreakdownView: React.FC<BreakdownViewProps> = ({ settings, updateSettings, livePrice, setLivePriceTrigger, onSave, restoredData, onClearRestored, sharedInputs, setSharedInputs }) => {
+const BreakdownView: React.FC<BreakdownViewProps> = ({ settings, updateSettings, livePrice, setLivePriceTrigger, onSave, restoredData, onClearRestored, sharedInputs, setSharedInputs, onOpenImpact, onStartTour }) => {
     const t = translations[settings.language];
     const curr = settings.currency;
 
@@ -87,6 +91,7 @@ const BreakdownView: React.FC<BreakdownViewProps> = ({ settings, updateSettings,
                 weight: restoredData.inputs.weight || 0,
                 stoneWeight: restoredStone,
                 makingPerGram: 0,
+                photo: restoredData.photo || '',
             }));
             onClearRestored?.();
         }
@@ -103,9 +108,11 @@ const BreakdownView: React.FC<BreakdownViewProps> = ({ settings, updateSettings,
     useEffect(() => {
         const res = calculateBreakdown(inputs.goldPrice, inputs.itemPrice, effectiveWeight, settings.vatPercentage);
         setResults(res);
-        const roundedMaking = Math.round(res.makingPerGram * 100) / 100;
-        if (Math.abs(roundedMaking - inputs.makingPerGram) > 0.001) {
-            setInputs(prev => ({ ...prev, makingPerGram: roundedMaking }));
+        if (inputs.goldPrice > 0 && inputs.itemPrice > 0 && effectiveWeight > 0) {
+            const roundedMaking = Math.round(res.makingPerGram * 100) / 100;
+            if (roundedMaking > 0 && Math.abs(roundedMaking - inputs.makingPerGram) > 0.001) {
+                setInputs(prev => ({ ...prev, makingPerGram: roundedMaking }));
+            }
         }
     }, [inputs.goldPrice, inputs.itemPrice, effectiveWeight, settings.vatPercentage, setInputs, inputs.makingPerGram]);
 
@@ -118,7 +125,7 @@ const BreakdownView: React.FC<BreakdownViewProps> = ({ settings, updateSettings,
     };
 
     const handleResetPiece = () => {
-        setInputs(prev => ({ ...prev, itemPrice: 0, weight: 0, stoneWeight: 0 }));
+        setInputs(prev => ({ ...prev, itemPrice: 0, weight: 0, stoneWeight: 0, photo: '' }));
     };
 
     const hasValidationErrors = hasErrors(validationMessages);
@@ -210,6 +217,7 @@ const BreakdownView: React.FC<BreakdownViewProps> = ({ settings, updateSettings,
                                     priceNoVat: results.priceNoVat,
                                     dealLabel: dealRating?.label,
                                     dealColor: dealRating?.color,
+                                    photo: inputs.photo || undefined,
                                 } : undefined}
                             />
                         </div>
@@ -388,6 +396,22 @@ const BreakdownView: React.FC<BreakdownViewProps> = ({ settings, updateSettings,
                             </div>
                         )}
                     </div>
+
+                    {onOpenImpact && hasCalculation && (
+                        <button
+                            type="button"
+                            onClick={onOpenImpact}
+                            className="mt-3 w-full min-h-[42px] flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold transition-colors border hover:bg-white/[0.06]"
+                            style={{
+                                background: 'var(--verdict-surface)',
+                                borderColor: 'var(--verdict-border)',
+                                color: '#F2BC52'
+                            }}
+                        >
+                            <TrendingUp size={14} />
+                            <span>{t.simulatePriceChangeBtn}</span>
+                        </button>
+                    )}
                 </div>
 
                 {/* Desktop Save button */}
@@ -432,9 +456,25 @@ const BreakdownView: React.FC<BreakdownViewProps> = ({ settings, updateSettings,
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2 ms-auto">
+                    <div className="flex items-center gap-2 ms-auto flex-wrap">
+                        {onStartTour && (
+                            <button
+                                type="button"
+                                onClick={onStartTour}
+                                className="min-h-[38px] px-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all active:scale-95 hover:opacity-85 whitespace-nowrap"
+                                style={{
+                                    background: 'var(--bg-input)',
+                                    borderColor: 'var(--border)',
+                                    color: 'var(--primary)'
+                                }}
+                                title={t.pageTourBtn}
+                            >
+                                <Play size={12} fill="currentColor" />
+                                <span className="hidden sm:inline">{t.pageTourBtn}</span>
+                            </button>
+                        )}
                         {/* Quick / Detailed Mode Toggle */}
-                        <div className="p-0.5 rounded-xl border flex items-center" style={{ background: 'var(--bg-muted)', borderColor: 'var(--border)' }}>
+                        <div id="breakdown-mode-toggle" className="p-0.5 rounded-xl border flex items-center" style={{ background: 'var(--bg-muted)', borderColor: 'var(--border)' }}>
                             <button
                                 type="button"
                                 onClick={() => setMode('quick')}
@@ -482,7 +522,7 @@ const BreakdownView: React.FC<BreakdownViewProps> = ({ settings, updateSettings,
                 <ValidationMessages messages={validationMessages} />
 
                 {/* ── Gold Price Input (Editable in both Quick & Detailed modes) ── */}
-                <div className="space-y-1.5 input-field-group">
+                <div id="breakdown-spot-field" className="space-y-1.5 input-field-group">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                         <div className="flex items-center gap-2">
                             <label htmlFor="breakdown-gold-price" className="input-field-label text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer" style={{ color: 'var(--text-secondary)' }}>
@@ -490,7 +530,7 @@ const BreakdownView: React.FC<BreakdownViewProps> = ({ settings, updateSettings,
                             </label>
                             {livePrice > 0 && inputs.goldPrice > 0 && (
                                 <span
-                                    className="text-[10px] font-numbers font-bold px-2 py-0.5 rounded-md"
+                                    className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${Math.abs(spotDiffPct) >= 0.25 ? 'font-numbers' : ''}`}
                                     style={{
                                         background: Math.abs(spotDiffPct) < 0.25 ? 'var(--craft-soft)' : 'var(--primary-soft)',
                                         color: Math.abs(spotDiffPct) < 0.25 ? 'var(--craft-accent)' : 'var(--primary)'
@@ -544,6 +584,8 @@ const BreakdownView: React.FC<BreakdownViewProps> = ({ settings, updateSettings,
                     </div>
                 </div>
 
+                {/* ── Piece Weight & Tag Price Fields ── */}
+                <div id="breakdown-piece-fields" className="space-y-4 sm:space-y-5">
                 {/* ── Weight Input ── */}
                 <div className="space-y-1.5 input-field-group">
                     <div className="flex items-center justify-between">
@@ -672,6 +714,13 @@ const BreakdownView: React.FC<BreakdownViewProps> = ({ settings, updateSettings,
                         )}
                     </div>
                 </div>
+                </div>
+
+                <PiecePhotoInput
+                    photo={inputs.photo}
+                    onChange={(photo) => setInputs(prev => ({ ...prev, photo }))}
+                    language={settings.language}
+                />
             </div>
         </div>
     );

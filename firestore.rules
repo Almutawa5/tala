@@ -1,0 +1,297 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ── Global Security Primitives ──
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'kameel.digital5@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // ── Entity Validation Helpers ──
+    function isValidVisitor(data) {
+      return data.keys().hasAll([
+          'sessionId',
+          'deviceType',
+          'language',
+          'currency',
+          'karat',
+          'screenResolution',
+          'referrer',
+          'path',
+          'userAgent',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'sessionId',
+          'deviceType',
+          'language',
+          'currency',
+          'karat',
+          'screenResolution',
+          'referrer',
+          'path',
+          'userAgent',
+          'createdAt'
+        ]) &&
+        data.sessionId is string &&
+        data.sessionId.size() >= 6 &&
+        data.sessionId.size() <= 64 &&
+        data.sessionId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.deviceType is string &&
+        data.deviceType.size() <= 16 &&
+        data.deviceType in ['mobile', 'tablet', 'desktop'] &&
+        data.language is string &&
+        data.language.size() <= 8 &&
+        data.language in ['en', 'ar'] &&
+        data.currency is string &&
+        data.currency.size() <= 8 &&
+        data.currency in ['BHD', 'SAR', 'AED', 'QAR', 'USD'] &&
+        data.karat is string &&
+        data.karat.size() <= 4 &&
+        data.karat in ['18', '21', '22', '24'] &&
+        data.screenResolution is string &&
+        data.screenResolution.size() <= 32 &&
+        data.screenResolution.matches('^[0-9]{1,5}x[0-9]{1,5}$') &&
+        data.referrer is string &&
+        data.referrer.size() <= 200 &&
+        data.path is string &&
+        data.path.size() <= 120 &&
+        data.userAgent is string &&
+        data.userAgent.size() <= 300 &&
+        data.createdAt == request.time;
+    }
+
+    function isValidAnalyticsEvent(data) {
+      return data.keys().hasAll(['eventName', 'sessionId', 'language', 'createdAt']) &&
+        data.keys().hasOnly([
+          'eventName',
+          'sessionId',
+          'tab',
+          'calcType',
+          'currency',
+          'karat',
+          'language',
+          'tourId',
+          'shareChannel',
+          'createdAt'
+        ]) &&
+        data.eventName is string &&
+        data.eventName.size() <= 40 &&
+        data.eventName in [
+          'tab_view',
+          'save_clicked',
+          'share_clicked',
+          'copy_summary_clicked',
+          'tour_started',
+          'live_sync_clicked',
+          'settings_changed'
+        ] &&
+        data.sessionId is string &&
+        data.sessionId.size() >= 6 &&
+        data.sessionId.size() <= 64 &&
+        data.sessionId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.language is string &&
+        data.language.size() <= 8 &&
+        data.language in ['en', 'ar'] &&
+        (!('tab' in data) || (data.tab is string && data.tab.size() <= 24)) &&
+        (!('calcType' in data) || (data.calcType is string && data.calcType.size() <= 24)) &&
+        (!('currency' in data) || (data.currency is string && data.currency.size() <= 8)) &&
+        (!('karat' in data) || (data.karat is string && data.karat.size() <= 4)) &&
+        (!('tourId' in data) || (data.tourId is string && data.tourId.size() <= 24)) &&
+        (!('shareChannel' in data) || (data.shareChannel is string && data.shareChannel.size() <= 24)) &&
+        data.createdAt == request.time;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'addedBy', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'addedBy', 'createdAt']) &&
+        data.email is string &&
+        data.email.size() >= 5 &&
+        data.email.size() <= 120 &&
+        data.addedBy is string &&
+        data.addedBy == request.auth.uid &&
+        data.addedBy.size() <= 128 &&
+        data.createdAt == request.time;
+    }
+
+    function isValidPreferences(prefs) {
+      return prefs is map &&
+        prefs.keys().hasAll(['currency', 'karat', 'vatPercentage', 'theme', 'darkMode', 'language', 'calcMode']) &&
+        prefs.keys().hasOnly(['currency', 'karat', 'vatPercentage', 'theme', 'darkMode', 'language', 'calcMode']) &&
+        prefs.currency is string &&
+        prefs.currency.size() <= 8 &&
+        prefs.currency in ['BHD', 'SAR', 'AED', 'QAR', 'USD'] &&
+        prefs.karat is string &&
+        prefs.karat.size() <= 4 &&
+        prefs.karat in ['18', '21', '22', '24'] &&
+        prefs.vatPercentage is number &&
+        prefs.vatPercentage >= 0 &&
+        prefs.vatPercentage <= 100 &&
+        prefs.theme is string &&
+        prefs.theme.size() <= 16 &&
+        prefs.theme in ['gold', 'dark'] &&
+        prefs.darkMode is bool &&
+        prefs.language is string &&
+        prefs.language.size() <= 8 &&
+        prefs.language in ['en', 'ar'] &&
+        prefs.calcMode is string &&
+        prefs.calcMode.size() <= 16 &&
+        prefs.calcMode in ['quick', 'detailed'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'preferences', 'createdAt', 'updatedAt']) &&
+        data.uid is string &&
+        data.uid == request.auth.uid &&
+        isValidId(data.uid) &&
+        data.email is string &&
+        data.email.size() >= 5 &&
+        data.email.size() <= 120 &&
+        data.displayName is string &&
+        data.displayName.size() <= 120 &&
+        data.photoURL is string &&
+        data.photoURL.size() <= 500 &&
+        (!('preferences' in data) || isValidPreferences(data.preferences)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCalcInputs(inputs) {
+      return inputs is map &&
+        inputs.keys().hasAll(['goldPrice', 'weight']) &&
+        inputs.keys().hasOnly(['goldPrice', 'weight', 'itemPrice', 'makingPerGram', 'sellerPrice', 'stoneWeight', 'budget']) &&
+        inputs.goldPrice is number &&
+        inputs.weight is number &&
+        (!('itemPrice' in inputs) || inputs.itemPrice is number) &&
+        (!('makingPerGram' in inputs) || inputs.makingPerGram is number) &&
+        (!('sellerPrice' in inputs) || inputs.sellerPrice is number) &&
+        (!('stoneWeight' in inputs) || inputs.stoneWeight is number) &&
+        (!('budget' in inputs) || inputs.budget is number);
+    }
+
+    function isValidCalcResults(results) {
+      return results is map &&
+        results.keys().hasAll(['rawGoldCost', 'totalMaking']) &&
+        results.keys().hasOnly(['vatAmount', 'priceNoVat', 'rawGoldCost', 'totalMaking', 'makingPerGram', 'totalPrice', 'maxWeight', 'costPerGramInclVat']) &&
+        results.rawGoldCost is number &&
+        results.totalMaking is number &&
+        (!('vatAmount' in results) || results.vatAmount is number) &&
+        (!('priceNoVat' in results) || results.priceNoVat is number) &&
+        (!('makingPerGram' in results) || results.makingPerGram is number) &&
+        (!('totalPrice' in results) || results.totalPrice is number) &&
+        (!('maxWeight' in results) || results.maxWeight is number) &&
+        (!('costPerGramInclVat' in results) || results.costPerGramInclVat is number);
+    }
+
+    function isValidCalculation(data, userId) {
+      return data.keys().hasAll(['id', 'userId', 'timestamp', 'type', 'currency', 'inputs', 'results', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'timestamp', 'type', 'currency', 'name', 'photo', 'inputs', 'results', 'createdAt', 'updatedAt']) &&
+        data.id is number &&
+        data.id > 0 &&
+        data.userId is string &&
+        data.userId == request.auth.uid &&
+        data.userId == userId &&
+        isValidId(data.userId) &&
+        data.timestamp is string &&
+        data.timestamp.size() >= 10 &&
+        data.timestamp.size() <= 40 &&
+        data.type is string &&
+        data.type.size() <= 16 &&
+        data.type in ['breakdown', 'estimator', 'budget'] &&
+        data.currency is string &&
+        data.currency.size() <= 8 &&
+        data.currency in ['BHD', 'SAR', 'AED', 'QAR', 'USD'] &&
+        (!('name' in data) || (data.name is string && data.name.size() <= 120)) &&
+        (!('photo' in data) || (data.photo is string && data.photo.size() <= 220000)) &&
+        isValidCalcInputs(data.inputs) &&
+        isValidCalcResults(data.results) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ── Collections ──
+    match /visitors/{visitorId} {
+      allow get: if isValidId(visitorId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(visitorId) && isValidVisitor(incoming());
+      allow update: if false;
+      allow delete: if isValidId(visitorId) && isAdmin();
+    }
+
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(eventId) && isValidAnalyticsEvent(incoming());
+      allow update: if false;
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() && isValidId(adminId) && isValidAdminUser(incoming()) && isAdmin();
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isBootstrapAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming()) && incoming().uid == existing().uid && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']) ||
+        incoming().diff(existing()).affectedKeys().hasOnly(['preferences', 'updatedAt']) ||
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'preferences', 'updatedAt'])
+      );
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /calculations/{calculationId} {
+        allow get: if isValidId(userId) && isValidId(calculationId) && isOwner(userId) && existing().userId == request.auth.uid;
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(calculationId) && isOwner(userId) && isValidCalculation(incoming(), userId) && incoming().createdAt == request.time && incoming().updatedAt == request.time && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId) && isValidId(calculationId) && isOwner(userId) && isValidCalculation(incoming(), userId) && incoming().id == existing().id && incoming().userId == existing().userId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['inputs', 'results', 'currency', 'name', 'photo', 'timestamp', 'type', 'updatedAt'])
+        );
+        allow delete: if isValidId(userId) && isValidId(calculationId) && isOwner(userId);
+      }
+    }
+  }
+}

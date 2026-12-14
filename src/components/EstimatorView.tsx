@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Calculator, Save, X, Gem, Layers, TrendingUp, Activity, RotateCcw, Sparkles, ChevronDown, ChevronUp, Percent } from 'lucide-react';
+import { Calculator, Save, X, Gem, Layers, TrendingUp, Activity, RotateCcw, Sparkles, ChevronDown, ChevronUp, Percent, Play } from 'lucide-react';
 import { calculateEstimator, formatCurrency, getDealRating, getMakingTiers, getMarketBenchmark } from '../utils/calculations';
 import { translations } from '../utils/translations';
 import { trackEvent } from '../utils/analytics';
 import ShareButton from './ShareButton';
+import PiecePhotoInput from './PiecePhotoInput';
 import { Settings } from '../hooks/useSettings';
 import { HistoryItem } from '../hooks/useHistory';
 import ValidationMessages from './ValidationMessages';
@@ -16,6 +17,7 @@ interface SharedInputs {
     makingPerGram: number;
     stoneWeight: number;
     budget: number;
+    photo?: string;
 }
 
 interface EstimatorViewProps {
@@ -28,9 +30,11 @@ interface EstimatorViewProps {
     onClearRestored?: () => void;
     sharedInputs: SharedInputs;
     setSharedInputs: React.Dispatch<React.SetStateAction<SharedInputs>>;
+    onOpenImpact?: () => void;
+    onStartTour?: () => void;
 }
 
-const EstimatorView: React.FC<EstimatorViewProps> = ({ settings, updateSettings, livePrice, setLivePriceTrigger, onSave, restoredData, onClearRestored, sharedInputs, setSharedInputs }) => {
+const EstimatorView: React.FC<EstimatorViewProps> = ({ settings, updateSettings, livePrice, setLivePriceTrigger, onSave, restoredData, onClearRestored, sharedInputs, setSharedInputs, onOpenImpact, onStartTour }) => {
     const t = translations[settings.language];
     const isRtl = settings.language === 'ar';
     const curr = settings.currency;
@@ -88,7 +92,8 @@ const EstimatorView: React.FC<EstimatorViewProps> = ({ settings, updateSettings,
                 weight: restoredData.inputs.weight || 0,
                 makingPerGram: restoredData.inputs.makingPerGram || 0,
                 itemPrice: restoredData.inputs.itemPrice ?? restoredData.inputs.sellerPrice ?? 0,
-                stoneWeight: restoredStone
+                stoneWeight: restoredStone,
+                photo: restoredData.photo || '',
             }));
             onClearRestored?.();
         }
@@ -116,7 +121,7 @@ const EstimatorView: React.FC<EstimatorViewProps> = ({ settings, updateSettings,
     };
 
     const handleResetPiece = () => {
-        setInputs(prev => ({ ...prev, weight: 0, makingPerGram: 0, itemPrice: 0, stoneWeight: 0 }));
+        setInputs(prev => ({ ...prev, weight: 0, makingPerGram: 0, itemPrice: 0, stoneWeight: 0, photo: '' }));
     };
 
     const handleUseLive = () => {
@@ -249,6 +254,7 @@ const EstimatorView: React.FC<EstimatorViewProps> = ({ settings, updateSettings,
                                     discountStatusText: hasSellerComparison ? discountStatusText : undefined,
                                     dealLabel: dealRating?.label,
                                     dealColor: dealRating?.color,
+                                    photo: inputs.photo || undefined,
                                 } : undefined}
                             />
                         </div>
@@ -470,6 +476,22 @@ const EstimatorView: React.FC<EstimatorViewProps> = ({ settings, updateSettings,
                             </div>
                         )}
                     </div>
+
+                    {onOpenImpact && isComplete && (
+                        <button
+                            type="button"
+                            onClick={onOpenImpact}
+                            className="mt-3 w-full min-h-[42px] flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold transition-colors border hover:bg-white/[0.06]"
+                            style={{
+                                background: 'var(--verdict-surface)',
+                                borderColor: 'var(--verdict-border)',
+                                color: '#F2BC52'
+                            }}
+                        >
+                            <TrendingUp size={14} />
+                            <span>{t.simulatePriceChangeBtn}</span>
+                        </button>
+                    )}
                 </div>
 
                 {/* Desktop Save button */}
@@ -514,9 +536,25 @@ const EstimatorView: React.FC<EstimatorViewProps> = ({ settings, updateSettings,
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2 ms-auto">
+                    <div className="flex items-center gap-2 ms-auto flex-wrap">
+                        {onStartTour && (
+                            <button
+                                type="button"
+                                onClick={onStartTour}
+                                className="min-h-[38px] px-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all active:scale-95 hover:opacity-85 whitespace-nowrap"
+                                style={{
+                                    background: 'var(--bg-input)',
+                                    borderColor: 'var(--border)',
+                                    color: 'var(--primary)'
+                                }}
+                                title={t.pageTourBtn}
+                            >
+                                <Play size={12} fill="currentColor" />
+                                <span className="hidden sm:inline">{t.pageTourBtn}</span>
+                            </button>
+                        )}
                         {/* Quick / Detailed Mode Toggle */}
-                        <div className="p-0.5 rounded-xl border flex items-center" style={{ background: 'var(--bg-muted)', borderColor: 'var(--border)' }}>
+                        <div id="estimator-mode-toggle" className="p-0.5 rounded-xl border flex items-center" style={{ background: 'var(--bg-muted)', borderColor: 'var(--border)' }}>
                             <button
                                 type="button"
                                 onClick={() => setMode('quick')}
@@ -572,7 +610,7 @@ const EstimatorView: React.FC<EstimatorViewProps> = ({ settings, updateSettings,
                             </label>
                             {livePrice > 0 && inputs.goldPrice > 0 && (
                                 <span
-                                    className="text-[10px] font-numbers font-bold px-2 py-0.5 rounded-md"
+                                    className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${Math.abs(spotDiffPct) >= 0.25 ? 'font-numbers' : ''}`}
                                     style={{
                                         background: Math.abs(spotDiffPct) < 0.25 ? 'var(--craft-soft)' : 'var(--primary-soft)',
                                         color: Math.abs(spotDiffPct) < 0.25 ? 'var(--craft-accent)' : 'var(--primary)'
@@ -717,7 +755,7 @@ const EstimatorView: React.FC<EstimatorViewProps> = ({ settings, updateSettings,
                 )}
 
                 {/* ── Making Charge per Gram Input ── */}
-                <div className="space-y-1.5 input-field-group">
+                <div id="estimator-making-field" className="space-y-1.5 input-field-group">
                     <div className="flex items-center justify-between gap-2">
                         <label htmlFor="estimator-making" className="input-field-label text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer" style={{ color: 'var(--text-secondary)' }}>
                             {isRtl ? `المصنعية للجرام (${curr})` : `Making Charge per gram (${curr})`}
@@ -846,7 +884,7 @@ const EstimatorView: React.FC<EstimatorViewProps> = ({ settings, updateSettings,
                 )}
 
                 {/* ── Seller's Price Input (Compare against Estimate & see Discount %) ── */}
-                <div className="space-y-1.5 pt-1 input-field-group">
+                <div id="estimator-seller-field" className="space-y-1.5 pt-1 input-field-group">
                     <div className="flex items-center justify-between gap-2">
                         <label htmlFor="estimator-seller-price" className="input-field-label text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer" style={{ color: 'var(--text-secondary)' }}>
                             {t.sellerPrice}
@@ -902,6 +940,12 @@ const EstimatorView: React.FC<EstimatorViewProps> = ({ settings, updateSettings,
                         </div>
                     )}
                 </div>
+
+                <PiecePhotoInput
+                    photo={inputs.photo}
+                    onChange={(photo) => setInputs(prev => ({ ...prev, photo }))}
+                    language={settings.language}
+                />
             </div>
         </div>
     );

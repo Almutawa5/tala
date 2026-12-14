@@ -70,27 +70,54 @@ export const useGoldPrice = (currency: string, karat: string) => {
         const timeoutId = setTimeout(() => controller.abort(), 5000);
 
         try {
-            const response = await fetch('https://api.gold-api.com/price/XAU', {
-                signal: controller.signal
-            });
+            let liveUsdOz: number | null = null;
 
-            if (response.ok) {
-                const data = await response.json();
-                if (typeof data.price === 'number' && data.price > 0) {
-                    const now = new Date();
-                    setPriceUSD(data.price);
-                    setLastUpdated(now);
-                    setIsCached(false);
-                    try {
-                        localStorage.setItem(CACHE_KEY, JSON.stringify({
-                            priceUSD_oz: data.price,
-                            timestamp: now.toISOString()
-                        }));
-                    } catch {
-                        // Ignore storage quota errors
+            try {
+                const response = await fetch('https://api.gold-api.com/price/XAU', {
+                    signal: controller.signal
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    if (typeof data.price === 'number' && data.price > 0) {
+                        liveUsdOz = data.price;
                     }
-                    return;
                 }
+            } catch {
+                // Fall through to secondary endpoint unless aborted externally
+            }
+
+            if (liveUsdOz === null) {
+                try {
+                    const fallbackRes = await fetch(
+                        'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/xau.json',
+                        { signal: controller.signal }
+                    );
+                    if (fallbackRes.ok) {
+                        const fallbackData = await fallbackRes.json();
+                        const usdRate = fallbackData?.xau?.usd;
+                        if (typeof usdRate === 'number' && usdRate > 0) {
+                            liveUsdOz = usdRate;
+                        }
+                    }
+                } catch {
+                    // Fall through to local cache
+                }
+            }
+
+            if (liveUsdOz !== null) {
+                const now = new Date();
+                setPriceUSD(liveUsdOz);
+                setLastUpdated(now);
+                setIsCached(false);
+                try {
+                    localStorage.setItem(CACHE_KEY, JSON.stringify({
+                        priceUSD_oz: liveUsdOz,
+                        timestamp: now.toISOString()
+                    }));
+                } catch {
+                    // Ignore storage quota errors
+                }
+                return;
             }
 
             if (cached) {

@@ -2,27 +2,31 @@ import React, { useState, useEffect } from 'react';
 import { X, Save } from 'lucide-react';
 import { translations, Language } from '../utils/translations';
 import BottomSheet from './BottomSheet';
+import PiecePhotoInput from './PiecePhotoInput';
 
 interface SaveModalProps {
     isOpen: boolean;
     onClose: () => void;
-    onConfirm: (name: string) => void;
+    onConfirm: (name: string, photo?: string) => void;
     language: Language;
+    initialPhoto?: string;
 }
 
-const SaveModal: React.FC<SaveModalProps> = ({ isOpen, onClose, onConfirm, language }) => {
+const SaveModal: React.FC<SaveModalProps> = ({ isOpen, onClose, onConfirm, language, initialPhoto = '' }) => {
     const [name, setName] = useState('');
+    const [photo, setPhoto] = useState('');
     const t = translations[language];
 
     useEffect(() => {
         if (isOpen) {
             setName('');
+            setPhoto(initialPhoto || '');
         }
-    }, [isOpen]);
+    }, [isOpen, initialPhoto]);
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        onConfirm(name);
+        onConfirm(name, photo);
         onClose();
     };
 
@@ -44,8 +48,8 @@ const SaveModal: React.FC<SaveModalProps> = ({ isOpen, onClose, onConfirm, langu
                 </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom,1.25rem))] overflow-y-auto custom-scrollbar">
-                <div className="mb-5 input-field-group">
+            <form onSubmit={handleSubmit} className="p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom,1.25rem))] overflow-y-auto custom-scrollbar space-y-4">
+                <div className="input-field-group">
                     <label htmlFor="recordName" className="input-field-label block text-xs font-bold uppercase tracking-wider mb-2 transition-colors" style={{ color: 'var(--text-secondary)' }}>
                         {t.recordNameLabel}
                     </label>
@@ -62,7 +66,13 @@ const SaveModal: React.FC<SaveModalProps> = ({ isOpen, onClose, onConfirm, langu
                     />
                 </div>
 
-                <div className="flex gap-3">
+                <PiecePhotoInput
+                    photo={photo}
+                    onChange={setPhoto}
+                    language={language}
+                />
+
+                <div className="flex gap-3 pt-1">
                     <button
                         type="button"
                         onClick={onClose}

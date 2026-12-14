@@ -2,9 +2,11 @@ import React from 'react';
 import { formatCurrency } from '../utils/calculations';
 import { translations } from '../utils/translations';
 import { Settings as SettingsType } from '../hooks/useSettings';
-import { Settings, HelpCircle, Clock, PieChart, Calculator, Wallet, Gem, Moon, Sun } from 'lucide-react';
+import { Settings, HelpCircle, Clock, PieChart, Calculator, Wallet, Gem, Moon, Sun, TrendingUp, BookOpen } from 'lucide-react';
+import type { User } from 'firebase/auth';
 import { triggerEclipseTransition } from '../utils/themeTransition';
 import PWAInstallButton from './PWAInstallButton';
+import { GoogleMark } from './AccountModal';
 
 interface HeaderProps {
     settings: SettingsType;
@@ -20,6 +22,8 @@ interface HeaderProps {
     onToggleLanguage: () => void;
     updateSettings: (settings: Partial<SettingsType>) => void;
     historyCount: number;
+    user: User | null;
+    onOpenAccount: () => void;
 }
 
 const Header: React.FC<HeaderProps> = ({
@@ -34,7 +38,9 @@ const Header: React.FC<HeaderProps> = ({
     onOpenHistory,
     onToggleLanguage,
     updateSettings,
-    historyCount
+    historyCount,
+    user,
+    onOpenAccount
 }) => {
     const t = translations[settings.language];
     const isDark = settings.darkMode || settings.theme === 'dark';
@@ -54,7 +60,7 @@ const Header: React.FC<HeaderProps> = ({
     return (
         <header className="mb-3 sm:mb-5">
             <div
-                className="flex items-center justify-between gap-2 sm:gap-6 py-2.5 sm:py-3 px-2.5 sm:px-5 rounded-2xl transition-colors overflow-hidden"
+                className="flex items-center justify-between gap-1.5 md:gap-3 lg:gap-5 py-2.5 sm:py-3 px-2.5 sm:px-3.5 lg:px-5 rounded-2xl transition-colors"
                 style={{
                     background: 'var(--bg-surface)',
                     border: '1px solid var(--border)',
@@ -62,7 +68,7 @@ const Header: React.FC<HeaderProps> = ({
                 }}
             >
                 {/* Zone 1: Brand */}
-                <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 sm:flex-initial">
+                <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 md:flex-initial">
                     <div
                         className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 shadow-sm"
                         style={{
@@ -73,7 +79,7 @@ const Header: React.FC<HeaderProps> = ({
                         <Gem size={17} strokeWidth={2.25} />
                     </div>
                     <h1
-                        className="text-sm sm:text-lg font-extrabold tracking-tight leading-none whitespace-nowrap truncate"
+                        className="text-sm sm:text-base lg:text-lg font-extrabold tracking-tight leading-none whitespace-nowrap truncate"
                         style={{ color: 'var(--text-primary)' }}
                     >
                         {t.appTitle}
@@ -82,13 +88,16 @@ const Header: React.FC<HeaderProps> = ({
 
                 {/* Zone 2: Desktop Navigation Tabs */}
                 <nav
-                    className="hidden sm:flex items-center gap-1 p-1 rounded-xl"
+                    id="desktop-nav-tabs"
+                    className="hidden md:flex items-center gap-0.5 lg:gap-1 p-1 rounded-xl shrink-0"
                     style={{ background: 'var(--bg-muted)' }}
                 >
                     {[
                         { id: 'breakdown', label: t.tabBreakdown, icon: <PieChart size={15} /> },
                         { id: 'estimator', label: t.tabEstimator, icon: <Calculator size={15} /> },
-                        { id: 'budget', label: t.tabBudget, icon: <Wallet size={15} /> }
+                        { id: 'budget', label: t.tabBudget, icon: <Wallet size={15} /> },
+                        { id: 'impact', label: t.tabImpact, icon: <TrendingUp size={15} /> },
+                        { id: 'guide', label: t.tabGuide, icon: <BookOpen size={15} /> }
                     ].map((tab) => {
                         const isActive = activeTab === tab.id;
                         return (
@@ -96,7 +105,7 @@ const Header: React.FC<HeaderProps> = ({
                                 key={tab.id}
                                 type="button"
                                 onClick={() => setActiveTab(tab.id)}
-                                className={`flex items-center gap-2 px-4 py-2 min-h-[38px] text-xs font-bold whitespace-nowrap shrink-0 transition-all duration-150 rounded-lg cursor-pointer ${
+                                className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-2 min-h-[38px] text-[11px] lg:text-xs font-bold whitespace-nowrap shrink-0 transition-all duration-150 rounded-lg cursor-pointer ${
                                     isActive ? 'shadow-sm' : 'hover:opacity-90'
                                 }`}
                                 style={isActive
@@ -104,7 +113,7 @@ const Header: React.FC<HeaderProps> = ({
                                     : { color: 'var(--text-secondary)' }
                                 }
                             >
-                                {tab.icon}
+                                <span className="hidden xl:inline-flex">{tab.icon}</span>
                                 <span>{tab.label}</span>
                             </button>
                         );
@@ -119,7 +128,7 @@ const Header: React.FC<HeaderProps> = ({
                     <button
                         type="button"
                         onClick={onUseLivePrice}
-                        className={`hidden lg:inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-xl text-xs font-bold cursor-pointer transition-all hover:opacity-95 active:scale-95 whitespace-nowrap shrink-0 ${loading ? 'opacity-70' : ''}`}
+                        className={`hidden xl:inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-xl text-xs font-bold cursor-pointer transition-all hover:opacity-95 active:scale-95 whitespace-nowrap shrink-0 ${loading ? 'opacity-70' : ''}`}
                         style={{
                             background: 'var(--verdict-bg)',
                             color: '#F2BC52',
@@ -148,7 +157,7 @@ const Header: React.FC<HeaderProps> = ({
                         id="history-button-desktop"
                         type="button"
                         onClick={onOpenHistory}
-                        className="hidden sm:flex relative min-h-[38px] min-w-[38px] items-center justify-center rounded-xl transition-all duration-150 active:scale-95 hover:opacity-80"
+                        className="hidden md:flex relative min-h-[38px] min-w-[38px] items-center justify-center rounded-xl transition-all duration-150 active:scale-95 hover:opacity-80"
                         style={{ background: 'var(--bg-input)', color: 'var(--text-secondary)', border: '1px solid var(--border)' }}
                         aria-label={settings.language === 'ar' ? 'السجل' : 'History'}
                     >
@@ -191,6 +200,42 @@ const Header: React.FC<HeaderProps> = ({
                         aria-label={t.settingsTitle}
                     >
                         <Settings size={16} />
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={onOpenAccount}
+                        className="min-h-[42px] w-9 sm:min-h-[38px] sm:w-auto sm:px-2.5 flex items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition-all duration-150 active:scale-95 hover:opacity-90 whitespace-nowrap"
+                        style={{
+                            background: user ? 'var(--bg-input)' : 'var(--bg-input)',
+                            color: 'var(--text-primary)',
+                            border: user ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid var(--border)'
+                        }}
+                        aria-label={t.accountTitle}
+                        title={user ? (user.displayName || user.email || t.accountTitle) : t.continueWithGoogle}
+                    >
+                        {user ? (
+                            user.photoURL ? (
+                                <img
+                                    src={user.photoURL}
+                                    alt={user.displayName || t.accountTitle}
+                                    referrerPolicy="no-referrer"
+                                    className="w-6 h-6 rounded-full object-cover"
+                                />
+                            ) : (
+                                <span
+                                    className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-extrabold"
+                                    style={{ background: 'var(--primary)', color: 'var(--primary-ink)' }}
+                                >
+                                    {(user.displayName || user.email || 'G').charAt(0).toUpperCase()}
+                                </span>
+                            )
+                        ) : (
+                            <>
+                                <GoogleMark size={15} />
+                                <span className="hidden sm:inline">{t.signInBtn}</span>
+                            </>
+                        )}
                     </button>
                 </div>
             </div>

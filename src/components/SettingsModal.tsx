@@ -1,19 +1,35 @@
 import React, { useState, useEffect } from 'react';
-import { X } from 'lucide-react';
+import { X, LogOut, Loader2 } from 'lucide-react';
+import type { User } from 'firebase/auth';
 import { translations } from '../utils/translations';
 import { triggerEclipseTransition } from '../utils/themeTransition';
 import { Settings } from '../hooks/useSettings';
+import { trackEvent } from '../utils/analytics';
 import BottomSheet from './BottomSheet';
 import PWAInstallButton from './PWAInstallButton';
+import { GoogleMark } from './AccountModal';
 
 interface SettingsModalProps {
     isOpen: boolean;
     onClose: () => void;
     settings: Settings;
     updateSettings: (newSettings: Partial<Settings>) => void;
+    user: User | null;
+    authBusy: boolean;
+    onSignIn: () => void;
+    onSignOut: () => void;
 }
 
-const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, settings, updateSettings }) => {
+const SettingsModal: React.FC<SettingsModalProps> = ({
+    isOpen,
+    onClose,
+    settings,
+    updateSettings,
+    user,
+    authBusy,
+    onSignIn,
+    onSignOut,
+}) => {
     const [localSettings, setLocalSettings] = useState<Settings>(settings);
     const t = translations[settings.language];
 
@@ -47,6 +63,11 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, settings
 
     const handleSave = () => {
         updateSettings(localSettings);
+        trackEvent('settings_changed', {
+            currency: localSettings.currency,
+            karat: localSettings.karat,
+            language: localSettings.language,
+        });
         onClose();
     };
 
@@ -76,6 +97,75 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, settings
             </div>
 
             <div className="p-5 sm:p-6 space-y-5 overflow-y-auto custom-scrollbar flex-1">
+                {/* Account & Free Cloud Sync */}
+                <div>
+                    <label className="block text-xs font-bold uppercase tracking-widest mb-2.5" style={{ color: 'var(--text-secondary)' }}>
+                        {t.accountSectionLabel}
+                    </label>
+                    {user ? (
+                        <div
+                            className="flex items-center justify-between gap-2.5 p-3 rounded-2xl border"
+                            style={{ background: 'var(--bg-input)', borderColor: 'var(--border)' }}
+                        >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                {user.photoURL ? (
+                                    <img
+                                        src={user.photoURL}
+                                        alt={user.displayName || t.accountTitle}
+                                        referrerPolicy="no-referrer"
+                                        className="w-9 h-9 rounded-full object-cover shrink-0"
+                                    />
+                                ) : (
+                                    <div
+                                        className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0"
+                                        style={{ background: 'var(--primary)', color: 'var(--primary-ink)' }}
+                                    >
+                                        {(user.displayName || user.email || 'G').charAt(0).toUpperCase()}
+                                    </div>
+                                )}
+                                <div className="min-w-0">
+                                    <p className="text-xs font-bold truncate" style={{ color: 'var(--text-primary)' }}>
+                                        {user.displayName || user.email}
+                                    </p>
+                                    <p className="text-[11px] text-emerald-500 font-semibold truncate">
+                                        {t.accountSyncedLabel}
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                disabled={authBusy}
+                                onClick={onSignOut}
+                                className="min-h-[36px] px-2.5 rounded-xl text-xs font-semibold text-red-500 hover:bg-red-500/10 border border-red-500/20 flex items-center gap-1 shrink-0"
+                                title={t.signOutBtn}
+                            >
+                                <LogOut size={13} />
+                                <span>{t.signOutBtn}</span>
+                            </button>
+                        </div>
+                    ) : (
+                        <button
+                            type="button"
+                            disabled={authBusy}
+                            onClick={onSignIn}
+                            className="w-full min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 border shadow-sm transition-all active:scale-[0.98] disabled:opacity-60"
+                            style={{ background: '#ffffff', color: '#1f1f1f', borderColor: 'var(--border)' }}
+                        >
+                            {authBusy ? (
+                                <>
+                                    <Loader2 size={15} className="animate-spin text-amber-600" />
+                                    <span>{t.signingInText}</span>
+                                </>
+                            ) : (
+                                <>
+                                    <GoogleMark size={15} />
+                                    <span>{t.continueWithGoogle}</span>
+                                </>
+                            )}
+                        </button>
+                    )}
+                </div>
+
                 {/* Theme Selection */}
                 <div>
                     <label className="block text-xs font-bold uppercase tracking-widest mb-3" style={{ color: 'var(--text-secondary)' }}>

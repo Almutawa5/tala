@@ -63,6 +63,7 @@ const QuickParamBar: React.FC<QuickParamBarProps> = ({
 
     return (
         <div
+            id="quick-param-bar"
             className="mb-3 sm:mb-5 p-2.5 sm:p-3 rounded-2xl space-y-2 lg:space-y-0 lg:flex lg:items-center lg:justify-between lg:gap-3 transition-colors"
             style={{
                 background: 'var(--bg-surface)',
